@@ -1,0 +1,415 @@
+{
+  "version": 1,
+  "items": {
+    "DR-01": {
+      "f": [
+        "F-01"
+      ],
+      "milestones": [
+        "M6"
+      ],
+      "due": "M6",
+      "moscow": "Must"
+    },
+    "DR-02": {
+      "f": [
+        "F-02"
+      ],
+      "milestones": [
+        "M6"
+      ],
+      "due": "M6",
+      "moscow": "Must"
+    },
+    "DR-03": {
+      "f": [
+        "F-03"
+      ],
+      "milestones": [
+        "M0",
+        "M2"
+      ],
+      "due": "M0",
+      "moscow": "Must"
+    },
+    "DR-04": {
+      "f": [
+        "F-04"
+      ],
+      "milestones": [
+        "M7"
+      ],
+      "due": "M7",
+      "moscow": "Should"
+    },
+    "DR-05": {
+      "f": [
+        "F-05"
+      ],
+      "milestones": [
+        "M7"
+      ],
+      "due": "M7",
+      "moscow": "Should"
+    },
+    "DR-06": {
+      "f": [
+        "F-06"
+      ],
+      "milestones": [
+        "M6"
+      ],
+      "due": "M6",
+      "moscow": "Could"
+    },
+    "DR-07": {
+      "f": [
+        "F-01",
+        "F-07"
+      ],
+      "milestones": [
+        "M0",
+        "M6"
+      ],
+      "due": "M0",
+      "moscow": "Must"
+    },
+    "DR-08": {
+      "f": [
+        "F-02",
+        "F-08"
+      ],
+      "milestones": [
+        "M2",
+        "M6"
+      ],
+      "due": "M2",
+      "moscow": "Must"
+    },
+    "DR-09": {
+      "f": [
+        "F-08",
+        "F-09"
+      ],
+      "milestones": [
+        "M2",
+        "M6"
+      ],
+      "due": "M2",
+      "moscow": "Must"
+    },
+    "DR-10": {
+      "f": [
+        "F-10"
+      ],
+      "milestones": [
+        "M0"
+      ],
+      "due": "M0",
+      "moscow": "Must"
+    },
+    "DR-11": {
+      "f": [
+        "F-11"
+      ],
+      "milestones": [
+        "M0",
+        "M1"
+      ],
+      "due": "M0",
+      "moscow": "Must"
+    },
+    "DR-12": {
+      "f": [
+        "F-12"
+      ],
+      "milestones": [
+        "M0",
+        "M7"
+      ],
+      "due": "M0",
+      "moscow": "Should"
+    },
+    "DR-13": {
+      "f": [
+        "F-13"
+      ],
+      "milestones": [
+        "M1"
+      ],
+      "due": "M1",
+      "moscow": "Must"
+    },
+    "DR-14": {
+      "f": [
+        "F-14"
+      ],
+      "milestones": [
+        "M1",
+        "M3"
+      ],
+      "due": "M1",
+      "moscow": "Must"
+    },
+    "DR-15": {
+      "f": [
+        "F-15"
+      ],
+      "milestones": [
+        "M1"
+      ],
+      "due": "M1",
+      "moscow": "Must"
+    },
+    "DR-16": {
+      "f": [
+        "F-16"
+      ],
+      "milestones": [
+        "M1"
+      ],
+      "due": "M1",
+      "moscow": "Must"
+    },
+    "DR-17": {
+      "f": [
+        "F-17"
+      ],
+      "milestones": [
+        "M1",
+        "M3"
+      ],
+      "due": "M1",
+      "moscow": "Must"
+    },
+    "DR-18": {
+      "f": [
+        "F-18"
+      ],
+      "milestones": [
+        "M0",
+        "M2"
+      ],
+      "due": "M0",
+      "moscow": "Must"
+    },
+    "DR-19": {
+      "f": [
+        "F-19"
+      ],
+      "milestones": [
+        "M3"
+      ],
+      "due": "M3",
+      "moscow": "Must"
+    },
+    "DR-20": {
+      "f": [
+        "F-20"
+      ],
+      "milestones": [
+        "M0",
+        "M1"
+      ],
+      "due": "M0",
+      "moscow": "Must"
+    },
+    "DR-21": {
+      "f": [
+        "F-21"
+      ],
+      "milestones": [
+        "M2",
+        "M3"
+      ],
+      "due": "M2",
+      "moscow": "Should"
+    },
+    "DR-22": {
+      "f": [
+        "F-22"
+      ],
+      "milestones": [
+        "M0",
+        "M1",
+        "M2",
+        "M3",
+        "M4",
+        "M5",
+        "M6",
+        "M7"
+      ],
+      "due": "M0",
+      "moscow": "Must"
+    },
+    "DR-23": {
+      "f": [
+        "F-23"
+      ],
+      "milestones": [
+        "M3"
+      ],
+      "due": "M3",
+      "moscow": "Must"
+    },
+    "DR-24": {
+      "f": [
+        "F-24"
+      ],
+      "milestones": [
+        "M3"
+      ],
+      "due": "M3",
+      "moscow": "Should"
+    },
+    "DR-25": {
+      "f": [
+        "F-25"
+      ],
+      "milestones": [
+        "M3"
+      ],
+      "due": "M3",
+      "moscow": "Could"
+    },
+    "DR-26": {
+      "f": [
+        "F-26"
+      ],
+      "milestones": [
+        "M2"
+      ],
+      "due": "M2",
+      "moscow": "Must"
+    },
+    "DR-27": {
+      "f": [
+        "F-27"
+      ],
+      "milestones": [
+        "M4"
+      ],
+      "due": "M4",
+      "moscow": "Must"
+    },
+    "DR-28": {
+      "f": [
+        "F-28"
+      ],
+      "milestones": [
+        "M4"
+      ],
+      "due": "M4",
+      "moscow": "Must"
+    },
+    "DR-29": {
+      "f": [
+        "F-29"
+      ],
+      "milestones": [
+        "M4"
+      ],
+      "due": "M4",
+      "moscow": "Must"
+    },
+    "DR-30": {
+      "f": [
+        "F-30"
+      ],
+      "milestones": [
+        "M4"
+      ],
+      "due": "M4",
+      "moscow": "Must"
+    },
+    "DR-31": {
+      "f": [
+        "F-31"
+      ],
+      "milestones": [
+        "M5"
+      ],
+      "due": "M5",
+      "moscow": "Should"
+    },
+    "DR-32": {
+      "f": [
+        "F-32"
+      ],
+      "milestones": [
+        "M0"
+      ],
+      "due": "M0",
+      "moscow": "Must"
+    },
+    "DR-33": {
+      "f": [
+        "F-33"
+      ],
+      "milestones": [
+        "M3",
+        "M4"
+      ],
+      "due": "M3",
+      "moscow": "Could"
+    },
+    "DR-34": {
+      "f": [
+        "F-34"
+      ],
+      "milestones": [
+        "M2"
+      ],
+      "due": "M2",
+      "moscow": "Should"
+    },
+    "DR-35": {
+      "f": [
+        "F-35"
+      ],
+      "milestones": [
+        "M0",
+        "M1",
+        "M2",
+        "M3",
+        "M4",
+        "M5",
+        "M6",
+        "M7"
+      ],
+      "due": "M0",
+      "moscow": "Must"
+    },
+    "T-05": {
+      "f": [
+        "F-36"
+      ],
+      "milestones": [
+        "M0",
+        "M3"
+      ],
+      "due": "M0",
+      "moscow": "Must"
+    },
+    "F-37": {
+      "f": [
+        "F-37"
+      ],
+      "milestones": [
+        "M1",
+        "M7"
+      ],
+      "due": "M1",
+      "moscow": "Must"
+    }
+  },
+  "deviated": [
+    "DR-01",
+    "DR-04",
+    "DR-05",
+    "DR-08",
+    "DR-11",
+    "DR-12",
+    "DR-13"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "queries": [
+    { "id": "Q1", "q": "grainy dusk warm", "expect": ["The Little Fox Tips iPhone.png"] },
+    { "id": "Q2", "q": "dusty rose card", "expect": ["PANTONE Studio Content 2 iPhone.png", "PANTONE Studio Home iPhone.png"] },
+    { "id": "Q3", "q": "bold grotesque wordmark", "expect": ["Cosmos iOS 1.png", "Cosmos iOS 118.png"] }
+  ],
+  "ocr": [
+    { "q": "favorite color is pink", "expect": "pool-guide-1-iphone.png" },
+    { "q": "Volcan de Fuego", "expect": "WLPPR Content 2 iPhone.png" },
+    { "q": "time to act is now", "expect": "Fabulous Guide 3 iPhone.png" },
+    { "q": "spending power", "expect": "Zip iOS 41.png" },
+    { "q": "import screenshots automatically", "expect": "pool-tutorial-7-iphone.png" }
+  ],
+  "import": { "imported": 33, "skipped": 1, "video": "-tb5eg9vuXLi_uox-optimized.mp4", "avif": ["G61uRrYawAAk6KF.avif", "G736waMbYAAe05e.avif", "G763oEaagAA_On0.avif"] },
+  "tolerance": {
+    "notes": { "top": 5, "warnTop": 3 },
+    "bare": { "top": 5, "ocrTop": 3, "ocrMin": 4, "q3Informational": 10 }
+  }
+}

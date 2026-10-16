@@ -1,0 +1,159 @@
+{
+  "schema": 1,
+  "home": "/Users/test",
+  "app": {
+    "screen_recording": "denied",
+    "login_item": "requires_approval"
+  },
+  "dry_runs": {
+    "claude": {
+      "files": [
+        {
+          "path": "/Users/test/.claude/settings.json",
+          "diff": "--- /dev/null\n+++ /Users/test/.claude/settings.json\n@@ -0,0 +1,2 @@\n+{\n+  \"hooks\": {}\n"
+        }
+      ]
+    },
+    "codex": {
+      "files": [
+        {
+          "path": "/Users/test/.codex/hooks.json",
+          "diff": "--- /dev/null\n+++ /Users/test/.codex/hooks.json\n@@ -0,0 +1,2 @@\n+{\n+  \"hooks\": {}\n"
+        }
+      ]
+    }
+  },
+  "rows": [
+    {
+      "id": "screen_recording",
+      "state": "unknown_from_cli",
+      "label": "Screen Recording",
+      "detail": "Lightwell only saves the region you drag. The app checks whether access is granted.",
+      "action": {
+        "kind": "app",
+        "label": "Request access",
+        "target": "request_screen_recording"
+      },
+      "blocked_24h": 2
+    },
+    {
+      "id": "background_item",
+      "state": "unknown_from_cli",
+      "label": "Open at login",
+      "detail": "The app checks whether Lightwell opens when you log in.",
+      "action": {
+        "kind": "app",
+        "label": "Open at login",
+        "target": "login_item"
+      }
+    },
+    {
+      "id": "phone_inbox",
+      "state": "warn",
+      "label": "Phone inbox",
+      "detail": "macOS does not let this process read that folder.",
+      "folders": [
+        {
+          "path": "/Users/test/Library/Mobile Documents/com~apple~CloudDocs/Lightwell Inbox",
+          "source": "default",
+          "status": "blocked",
+          "waiting": null,
+          "detail": ""
+        }
+      ],
+      "shortcut_url": null,
+      "received": false
+    },
+    {
+      "id": "chrome_host",
+      "state": "ok",
+      "label": "Chrome",
+      "detail": "The Chrome host is installed."
+    },
+    {
+      "id": "chrome_seen",
+      "state": "todo",
+      "label": "Chrome extension",
+      "detail": "Load the extension once.",
+      "extension_dir": "/Users/test/lightwell/extension",
+      "extensions_url": "chrome://extensions"
+    },
+    {
+      "id": "speech",
+      "state": "ok",
+      "label": "Voice notes",
+      "detail": "Voice notes are transcribed on this Mac.",
+      "locale": "en-US"
+    },
+    {
+      "id": "shim",
+      "state": "ok",
+      "label": "taste command",
+      "detail": "The taste command is installed.",
+      "path": "/Users/test/.local/bin/taste",
+      "target": "/Applications/Lightwell.app/Contents/MacOS/taste",
+      "on_path": true,
+      "hint": null
+    },
+    {
+      "id": "claude",
+      "state": "warn",
+      "label": "Claude Code",
+      "detail": "Some Lightwell entries are missing. Connect again to repair them.",
+      "action": {
+        "kind": "cli",
+        "label": "Repair",
+        "args": [
+          "install",
+          "claude"
+        ]
+      },
+      "detected": true,
+      "path": "/usr/local/bin/claude",
+      "version": "1.0.0",
+      "installed": false,
+      "verified": false,
+      "hooks_supported": true,
+      "integration": "partial"
+    },
+    {
+      "id": "codex",
+      "state": "ok",
+      "label": "Codex",
+      "detail": "Connected. Start Codex, type /hooks and trust the two Lightwell hooks once.",
+      "detected": true,
+      "path": "/usr/local/bin/codex",
+      "version": "0.120.0",
+      "installed": true,
+      "verified": true,
+      "hooks_supported": true,
+      "integration": "installed-unverified"
+    },
+    {
+      "id": "gemini",
+      "state": "unavailable",
+      "label": "Gemini CLI",
+      "detail": "Gemini CLI was not found on this Mac.",
+      "detected": false,
+      "path": null,
+      "version": null,
+      "installed": false,
+      "verified": false,
+      "hooks_supported": null,
+      "integration": "not found"
+    },
+    {
+      "id": "cursor",
+      "state": "unavailable",
+      "label": "Cursor",
+      "detail": "Cursor was not found on this Mac.",
+      "detected": false,
+      "path": null,
+      "version": null,
+      "installed": false,
+      "verified": false,
+      "hooks_supported": null,
+      "integration": "not found"
+    }
+  ]
+}

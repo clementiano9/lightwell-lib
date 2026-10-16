@@ -1,0 +1,192 @@
+{"prompt":"run the UX pipeline skill on this app idea, steps one to three, and show me what comes out","design":true,"kind":"pipeline","batch":"tune"}
+{"prompt":"continue with step four of the pipeline, ideation, using the personas we wrote","design":true,"kind":"pipeline","batch":"tune"}
+{"prompt":"start the evaluation step now and check it against the emotional goals","design":true,"kind":"pipeline","batch":"tune"}
+{"prompt":"take the chosen direction and produce the hi-fi screens","design":true,"kind":"pipeline","batch":"tune"}
+{"prompt":"kick off the research sprint for the beat tape app and summarise what you find about how people feel","design":true,"kind":"pipeline","batch":"tune"}
+{"prompt":"yes, go ahead, start with the rough sketches first","design":true,"kind":"terse","batch":"tune"}
+{"prompt":"looks good, do the dark variant next","design":true,"kind":"terse","batch":"tune"}
+{"prompt":"go with option two but make it less loud","design":true,"kind":"terse","batch":"tune"}
+{"prompt":"ok try the warmer one and show me both side by side","design":true,"kind":"terse","batch":"tune"}
+{"prompt":"perfect, now do the same treatment for the other four","design":true,"kind":"terse","batch":"tune"}
+{"prompt":"nice, push it further, I want it to feel more handmade","design":true,"kind":"terse","batch":"tune"}
+{"prompt":"I don't like how this shader looks, pick a few alternatives and let me choose","design":true,"kind":"taste","batch":"tune"}
+{"prompt":"that is too busy for me, strip it back to something quieter","design":true,"kind":"taste","batch":"tune"}
+{"prompt":"the second one is closer to what I meant, but it reads cold","design":true,"kind":"taste","batch":"tune"}
+{"prompt":"this feels very generic, make it feel like something I would actually keep","design":true,"kind":"taste","batch":"tune"}
+{"prompt":"too many competing things on this one, what would you remove first","design":true,"kind":"taste","batch":"tune"}
+{"prompt":"it still looks like a template, give it some personality","design":true,"kind":"taste","batch":"tune"}
+{"prompt":"can you make the whole thing feel less corporate and more like my references","design":true,"kind":"taste","batch":"tune"}
+{"prompt":"the mood is wrong, I wanted dusk and grain not sunshine","design":true,"kind":"taste","batch":"tune"}
+{"prompt":"make it pop a little more without making it loud","design":true,"kind":"taste","batch":"tune"}
+{"prompt":"I want the intro to feel like a quiet evening","design":true,"kind":"taste","batch":"tune"}
+{"prompt":"generate the product images using the style brief I wrote earlier","design":true,"kind":"imagegen","batch":"tune"}
+{"prompt":"make five variations of the character portrait in the same painterly style","design":true,"kind":"imagegen","batch":"tune"}
+{"prompt":"use the brief to produce a set of key art frames for the trailer","design":true,"kind":"imagegen","batch":"tune"}
+{"prompt":"render a concept of the shop front at golden hour with film grain","design":true,"kind":"imagegen","batch":"tune"}
+{"prompt":"draw a mascot for the project, small and round and friendly","design":true,"kind":"imagegen","batch":"tune"}
+{"prompt":"make an image of a tiny house in the woods in the same style as the last one","design":true,"kind":"imagegen","batch":"tune"}
+{"prompt":"the menu music is fine but the art direction needs to be moodier","design":true,"kind":"screens","batch":"tune"}
+{"prompt":"sketch out how the inventory should be arranged on a small phone","design":true,"kind":"screens","batch":"tune"}
+{"prompt":"arrange the settings so the important toggles are reachable with a thumb","design":true,"kind":"screens","batch":"tune"}
+{"prompt":"how should the title sequence feel, dreamy or punchy","design":true,"kind":"screens","batch":"tune"}
+{"prompt":"make the loading experience less boring","design":true,"kind":"screens","batch":"tune"}
+{"prompt":"rework the first run experience so it feels welcoming","design":true,"kind":"screens","batch":"tune"}
+{"prompt":"which treatment of the opening scene feels more premium, A or B","design":true,"kind":"screens","batch":"tune"}
+{"prompt":"match the look of the references in the inspirations folder","design":true,"kind":"screens","batch":"tune"}
+{"prompt":"swap the stock imagery for something that feels more natural and lived in","design":true,"kind":"screens","batch":"tune"}
+{"prompt":"pick three references from my library that suit this project and explain why","design":true,"kind":"refs","batch":"tune"}
+{"prompt":"which of my saved inspirations fits a sleepy farming game best","design":true,"kind":"refs","batch":"tune"}
+{"prompt":"show me what you would pull from my references for a quiet reading app","design":true,"kind":"refs","batch":"tune"}
+{"prompt":"use the references I saved to guide how this should be put together","design":true,"kind":"refs","batch":"tune"}
+{"prompt":"find something in my library with the same warmth as the fox game","design":true,"kind":"refs","batch":"tune"}
+{"prompt":"the daemon exits with code 3 when the cache folder is read only, find out why","design":false,"kind":"other","batch":"tune"}
+{"prompt":"add a retry with exponential backoff to the queue worker and a test for it","design":false,"kind":"other","batch":"tune"}
+{"prompt":"why does bun test hang when two files start a daemon at the same time","design":false,"kind":"other","batch":"tune"}
+{"prompt":"rename the config key digest.max to digest.limit everywhere and keep reading the old name","design":false,"kind":"other","batch":"tune"}
+{"prompt":"write a migration that adds a tags_removed column and backfills it from the frame files","design":false,"kind":"other","batch":"tune"}
+{"prompt":"can you check whether the launchd plist is loaded and tell me what the last exit status was","design":false,"kind":"other","batch":"tune"}
+{"prompt":"summarise the open pull requests on the repo and flag any that touch the installer","design":false,"kind":"other","batch":"tune"}
+{"prompt":"I need a script that walks the library and reports files over fifty megabytes","design":false,"kind":"other","batch":"tune"}
+{"prompt":"go through the logs from last night and tell me what restarted the worker","design":false,"kind":"other","batch":"tune"}
+{"prompt":"explain how the lock file in the temp folder is taken over after a crash","design":false,"kind":"other","batch":"tune"}
+{"prompt":"add a flag to the export command so it can skip the let-go folder","design":false,"kind":"other","batch":"tune"}
+{"prompt":"the type error in rank.ts says a number is not assignable to a string, fix it","design":false,"kind":"other","batch":"tune"}
+{"prompt":"check the memory usage of the helper while it embeds a thousand sentences","design":false,"kind":"other","batch":"tune"}
+{"prompt":"split this four hundred line function into smaller pieces without changing behaviour","design":false,"kind":"other","batch":"tune"}
+{"prompt":"what is the difference between a mutex and a semaphore, keep it short","design":false,"kind":"other","batch":"tune"}
+{"prompt":"draft a reply to the recruiter saying I am available on thursday afternoon","design":false,"kind":"other","batch":"tune"}
+{"prompt":"update my resume summary to mention the multitenant work and keep it to three lines","design":false,"kind":"other","batch":"tune"}
+{"prompt":"write a cover letter for the backend role, two paragraphs, plain tone","design":false,"kind":"other","batch":"tune"}
+{"prompt":"look at this stack trace and tell me which frame is mine","design":false,"kind":"other","batch":"tune"}
+{"prompt":"run the unit tests and tell me which ones fail","design":false,"kind":"other","batch":"tune"}
+{"prompt":"commit these changes with a short message","design":false,"kind":"other","batch":"tune"}
+{"prompt":"how do I undo the last commit but keep the files","design":false,"kind":"other","batch":"tune"}
+{"prompt":"set up a cron job that runs the job search every four hours","design":false,"kind":"other","batch":"tune"}
+{"prompt":"the slack message did not post, check the webhook and the channel id","design":false,"kind":"other","batch":"tune"}
+{"prompt":"list the files in the sandbox that are older than a week","design":false,"kind":"other","batch":"tune"}
+{"prompt":"convert this csv of bookmarks to the json shape the importer expects","design":false,"kind":"other","batch":"tune"}
+{"prompt":"which dependencies are unused according to the lockfile","design":false,"kind":"other","batch":"tune"}
+{"prompt":"benchmark the search function against five thousand frames and report p95","design":false,"kind":"other","batch":"tune"}
+{"prompt":"parse the sheet id from the log line and return the date part","design":false,"kind":"other","batch":"tune"}
+{"prompt":"make the hook exit zero even when stdin is empty","design":false,"kind":"other","batch":"tune"}
+{"prompt":"what is the best way to cache embeddings between runs, sqlite or a flat file","design":false,"kind":"other","batch":"tune"}
+{"prompt":"write a regex that matches iso dates with an optional offset","design":false,"kind":"other","batch":"tune"}
+{"prompt":"translate the error messages in the cli into plain english sentences","design":false,"kind":"other","batch":"tune"}
+{"prompt":"audit the installer for anything that writes outside the home folder","design":false,"kind":"other","batch":"tune"}
+{"prompt":"the build script fails on the swift step with a linker error, here is the output","design":false,"kind":"other","batch":"tune"}
+{"prompt":"find every place that calls fetch directly and list them","design":false,"kind":"other","batch":"tune"}
+{"prompt":"can you review this diff for race conditions","design":false,"kind":"other","batch":"tune"}
+{"prompt":"plan the migration from the old schema to the new one in three safe steps","design":false,"kind":"other","batch":"tune"}
+{"prompt":"how many tokens did the last session use and what was cached","design":false,"kind":"other","batch":"tune"}
+{"prompt":"add a test that proves a duplicate drop says already kept","design":false,"kind":"other","batch":"tune"}
+{"prompt":"find out why the port is already in use when the daemon restarts","design":false,"kind":"other","batch":"tune"}
+{"prompt":"write the release notes for version zero point two from the commit log","design":false,"kind":"other","batch":"tune"}
+{"prompt":"does the api return a 415 when the content type is wrong","design":false,"kind":"other","batch":"tune"}
+{"prompt":"move the helper binary into the dist folder after the build finishes","design":false,"kind":"other","batch":"tune"}
+{"prompt":"turn the notes from the call into action items with owners","design":false,"kind":"other","batch":"tune"}
+{"prompt":"what would you check first if the search got slower after the last change","design":false,"kind":"other","batch":"tune"}
+{"prompt":"send me a list of the five biggest functions in the source tree","design":false,"kind":"other","batch":"tune"}
+{"prompt":"check that the token file is created with mode 600","design":false,"kind":"other","batch":"tune"}
+{"prompt":"give me a one paragraph summary of what this repository does","design":false,"kind":"other","batch":"tune"}
+{"prompt":"validate the manifest against the schema and print each error with its path","design":false,"kind":"other","batch":"tune"}
+{"prompt":"the table in the terminal output is misaligned, fix the column widths","design":false,"kind":"other","batch":"tune"}
+{"prompt":"add colour to the cli errors so warnings are yellow and failures are red","design":false,"kind":"other","batch":"tune"}
+{"prompt":"the component test for the modal times out in ci, find the race","design":false,"kind":"other","batch":"tune"}
+{"prompt":"write a cover letter for the design engineer role at the agency","design":false,"kind":"other","batch":"tune"}
+{"prompt":"copy the fixtures folder into the sandbox before the test starts","design":false,"kind":"other","batch":"tune"}
+{"prompt":"what style guide do we follow for commit messages","design":false,"kind":"other","batch":"tune"}
+{"prompt":"type check the whole repo and show only new errors","design":false,"kind":"other","batch":"tune"}
+{"prompt":"the page cache on this machine looks full, how do I check","design":false,"kind":"other","batch":"tune"}
+{"prompt":"render the markdown report to pdf and attach it to the email","design":false,"kind":"other","batch":"tune"}
+{"prompt":"format the json output with two spaces and sort the keys","design":false,"kind":"other","batch":"tune"}
+{"prompt":"the layout of the repository is confusing, propose a cleaner folder structure","design":false,"kind":"other","batch":"tune"}
+{"prompt":"summarise the theme of the three research papers I pasted","design":false,"kind":"other","batch":"tune"}
+{"prompt":"explain the visual studio code setting that hides the sidebar","design":false,"kind":"other","batch":"tune"}
+{"prompt":"thanks, that worked","design":false,"kind":"other","batch":"tune"}
+{"prompt":"ok continue","design":false,"kind":"other","batch":"tune"}
+{"prompt":"no, the other one","design":false,"kind":"other","batch":"tune"}
+{"prompt":"why did you pick that approach","design":false,"kind":"other","batch":"tune"}
+{"prompt":"can you explain that again more simply","design":false,"kind":"other","batch":"tune"}
+{"prompt":"stop, do not touch the other files","design":false,"kind":"other","batch":"tune"}
+{"prompt":"yes please do that and run the tests after","design":false,"kind":"other","batch":"tune"}
+{"prompt":"what time is the call with the recruiter tomorrow","design":false,"kind":"other","batch":"tune"}
+{"prompt":"remind me what we decided about the retry limit","design":false,"kind":"other","batch":"tune"}
+{"prompt":"show me the last five commands you ran","design":false,"kind":"other","batch":"tune"}
+{"prompt":"let me know when the build is done","design":false,"kind":"other","batch":"tune"}
+{"prompt":"great, now push it","design":false,"kind":"other","batch":"tune"}
+{"prompt":"here is the error from ci, it only fails on the arm runner and passes locally, the failing step is the swift build and it complains about a missing framework, what changed","design":false,"kind":"other","batch":"tune"}
+{"prompt":"I want to understand why the search takes longer when the semantic part is on, walk me through the code path and tell me where the time goes before changing anything","design":false,"kind":"other","batch":"tune"}
+{"prompt":"please review the installer for the codex hooks, I am worried about the trust step and what happens when the file already has a hooks section with other entries","design":false,"kind":"other","batch":"tune"}
+{"prompt":"we need to decide whether the nightly job should retry developing frames, list the trade offs and recommend one","design":false,"kind":"other","batch":"tune"}
+{"prompt":"the owner wants the doctor command to stop saying all good when there is a warning above, find the line and fix it","design":false,"kind":"other","batch":"tune"}
+{"prompt":"run steps five and six of the UX pipeline for the flip engine and keep the outputs in the ux folder","design":true,"kind":"pipeline","batch":"holdout"}
+{"prompt":"carry on with the next phase, I want to see the first pass of the screens tonight","design":true,"kind":"pipeline","batch":"holdout"}
+{"prompt":"okay the direction is approved, move on to making it real","design":true,"kind":"pipeline","batch":"holdout"}
+{"prompt":"show me two more takes on that, one bolder and one softer","design":true,"kind":"terse","batch":"holdout"}
+{"prompt":"I like the first row but the last two feel off, redo those","design":true,"kind":"terse","batch":"holdout"}
+{"prompt":"can we try it with less going on, I think it is shouting","design":true,"kind":"taste","batch":"holdout"}
+{"prompt":"give the sample flip engine a personality, right now it feels like a spreadsheet","design":true,"kind":"taste","batch":"holdout"}
+{"prompt":"something about the empty state makes me sad in a bad way, soften it","design":true,"kind":"taste","batch":"holdout"}
+{"prompt":"I need five concept images for the pitch, moody, low light, a bit of film noise, all in one consistent look","design":true,"kind":"imagegen","batch":"holdout"}
+{"prompt":"create the hero shot for the store listing, the same warm light as my favourite references","design":true,"kind":"imagegen","batch":"holdout"}
+{"prompt":"turn this photo into something that looks hand painted","design":true,"kind":"imagegen","batch":"holdout"}
+{"prompt":"write me a prompt for an image model that captures dusk light on a quiet street","design":true,"kind":"imagegen","batch":"holdout"}
+{"prompt":"ask the image model for a grainy photo of a harbour at dusk and save it in the assets folder","design":true,"kind":"imagegen","batch":"holdout"}
+{"prompt":"what would make this feel more premium without adding more stuff","design":true,"kind":"taste","batch":"holdout"}
+{"prompt":"choose which of the three treatments best fits a calm sleep tracker and say why","design":true,"kind":"taste","batch":"holdout"}
+{"prompt":"is the mood of the opening shot right for a lonely lighthouse game","design":true,"kind":"taste","batch":"holdout"}
+{"prompt":"pull the three closest things from my saved inspirations to this idea","design":true,"kind":"refs","batch":"holdout"}
+{"prompt":"base this on what I have saved, the dusty rose one especially","design":true,"kind":"refs","batch":"holdout"}
+{"prompt":"keep the same feeling as the fox game but for a cooking app","design":true,"kind":"refs","batch":"holdout"}
+{"prompt":"polish it, I want people to screenshot it","design":true,"kind":"taste","batch":"holdout"}
+{"prompt":"this part is clunky to look at, tidy it up","design":true,"kind":"taste","batch":"holdout"}
+{"prompt":"the transitions feel abrupt, smooth them out","design":true,"kind":"screens","batch":"holdout"}
+{"prompt":"take the plain version and make it feel alive","design":true,"kind":"taste","batch":"holdout"}
+{"prompt":"style the new settings drawer the way the rest of the app feels","design":true,"kind":"screens","batch":"holdout"}
+{"prompt":"make the error messages friendlier in tone and in how they appear on screen","design":true,"kind":"screens","batch":"holdout"}
+{"prompt":"imagine the loading screen as a tiny story, show me three ideas","design":true,"kind":"screens","batch":"holdout"}
+{"prompt":"the integration test for the installer leaves a backup behind, find out which step writes it","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"can you tell me which of these two libraries has the smaller bundle size","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"write a short status update for the team about the migration, three sentences","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"check whether any of the lockfile changes pull in a new native dependency","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"the job search loop posted the same role twice, trace the dedupe logic","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"what does exit code 137 mean when a process dies on macos","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"generate a uuid for each row in this csv and write it to a new file","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"I think the timer fires twice, add a log line with the process id and run it again","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"summarise the changes between these two tags for the changelog","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"reset the sandbox and run the whole e2e suite one file at a time","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"why is memory growing when the watcher sees many small files","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"please explain what the keepalive setting does in the launchd plist","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"draft the follow up email after the interview, polite and short","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"tell me the safest way to rotate the api token without downtime","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"count how many frames have no thumbnail and list their ids","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"write a function that clamps a number between two bounds and test the edges","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"the pull request description is missing the testing section, add it","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"compare the two json files and tell me which keys differ","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"can you sort these tasks by how risky they are","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"list the environment variables the cli reads and what each one does","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"what happens if two daemons start at once","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"trim trailing whitespace across the source tree and commit that on its own","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"check the dns settings, the site loads on my phone but not on the laptop","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"when did we last change the retry delay and who asked for it","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"answer in one line, is sqlite safe with multiple writers","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"create a table of the exit codes the cli can return and what each means","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"the screenshot upload fails with a 413, raise the body limit to ten megabytes","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"the picture in the readme is huge, resize it to eight hundred pixels wide","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"change the heading in the readme to say getting started","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"ok that looks right, merge it","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"take a look at the failing job and tell me the cause","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"great, same thing for the other three endpoints","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"yes go ahead and run it","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"try again with the smaller batch size","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"do the next step","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"go with option two","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"that is too slow, find the hot loop","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"the second one is closer, but it still allocates too much","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"push it further, I want the p95 under fifty milliseconds","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"make it faster without changing the output","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"I do not like how this function is structured, pick a simpler shape","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"this is too noisy, cut the log lines down to the ones that matter","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"tidy it up, there are three unused imports and a dead branch","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"polish the error handling, every failure should say what to do next","design":false,"kind":"other","batch":"holdout"}
+{"prompt":"give the config loader a clearer name for each field","design":false,"kind":"other","batch":"holdout"}

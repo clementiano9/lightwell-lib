@@ -1,0 +1,60 @@
+{"prompt":"make the onboarding screen feel calmer","design":true}
+{"prompt":"design a warm landing page hero for the beat tape","design":true}
+{"prompt":"pick a colour palette for the settings page that feels like dusk","design":true}
+{"prompt":"redesign the paywall so it feels quiet and muted","design":true}
+{"prompt":"new logo and wordmark for the game menu","design":true}
+{"prompt":"what typeface would suit a bold poster for the beat tape launch","design":true}
+{"prompt":"style the dashboard cards with a muted dusty rose theme","design":true}
+{"prompt":"make this look more like the references I saved","design":true}
+{"prompt":"write a punchy headline and tagline for the launch banner","design":true}
+{"prompt":"an icon set with grainy texture for the tab bar","design":true}
+{"prompt":"mockup of the profile screen in dark mode","design":true}
+{"prompt":"animate the splash screen so it feels playful but not childish","design":true}
+{"prompt":"the hero image needs more breathing room and a softer gradient","design":true}
+{"prompt":"create a thumbnail for the youtube video with big type and a warm glow","design":true}
+{"prompt":"tighten the spacing and typography on the pricing page","design":true}
+{"prompt":"give me three visual directions for the app icon","design":true}
+{"prompt":"the empty state looks flat, can you make it feel friendlier","design":true}
+{"prompt":"build a moodboard for a cozy game store","design":true}
+{"prompt":"redesign the checkout flow so it looks calm and trustworthy","design":true}
+{"prompt":"change the brand colours to something less saturated","design":true}
+{"prompt":"I want a poster with a grainy dusk gradient and a bold grotesque title","design":true}
+{"prompt":"make the sidebar and nav feel lighter with a quieter look","design":true}
+{"prompt":"make the whole app feel like a rainy tuesday in lisbon","design":true}
+{"prompt":"sketch a wireframe for the Sweep screen","design":true}
+{"prompt":"rewrite the hero copy so the tone feels warmer","design":true}
+{"prompt":"illustrate a friendly mascot in a flat style with soft shadows","design":true}
+{"prompt":"polish the animation easing on the modal so the motion feels natural","design":true}
+{"prompt":"update the theme tokens so the buttons have rounder corners and a calmer feel","design":true}
+{"prompt":"the cover art for the album needs a more cinematic look","design":true}
+{"prompt":"make the card layout feel more editorial like my saved screenshots","design":true}
+{"prompt":"fix the failing sql migration in the users table","design":false}
+{"prompt":"why is the build failing on CI after the bun upgrade","design":false}
+{"prompt":"refactor the auth middleware to use async await","design":false}
+{"prompt":"write a unit test for the retry queue","design":false}
+{"prompt":"rename the type alias and update every import","design":false}
+{"prompt":"copy the config file to the other directory and restart the daemon","design":false}
+{"prompt":"take a look at the stack trace and tell me what is wrong","design":false}
+{"prompt":"add a type annotation to this function and fix the type error","design":false}
+{"prompt":"what does this regex do","design":false}
+{"prompt":"page me when the daemon is down","design":false}
+{"prompt":"deploy the api to fly.io and check the logs","design":false}
+{"prompt":"summarise this pull request and list the risky changes","design":false}
+{"prompt":"cover the edge case where the token file is missing","design":false}
+{"prompt":"the screen session keeps dying over ssh","design":false}
+{"prompt":"design the database schema for the sheets table","design":false}
+{"prompt":"what is the system design for a rate limiter","design":false}
+{"prompt":"explain how the cache invalidation works here","design":false}
+{"prompt":"write a commit message for these changes","design":false}
+{"prompt":"update the readme with the new install steps","design":false}
+{"prompt":"which type of sqlite journal mode is best for concurrent readers","design":false}
+{"prompt":"the image build on docker is slow, speed it up","design":false}
+{"prompt":"search the logs for errors from yesterday","design":false}
+{"prompt":"bump the dependency versions and run the tests","design":false}
+{"prompt":"write a cover letter for the backend engineer role","design":false}
+{"prompt":"what time is the interview tomorrow","design":false}
+{"prompt":"set a cron job that runs every four hours","design":false}
+{"prompt":"my component test is flaky, find the race condition","design":false}
+{"prompt":"translate this paragraph into portuguese","design":false}
+{"prompt":"fix the page type error in the card component","design":false}
+{"prompt":"the style of the error output makes the card reader look broken in the log","design":false}

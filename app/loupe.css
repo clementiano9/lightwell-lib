@@ -1,0 +1,191 @@
+/* Loupe: the print on the left, the owner's hand and the facts on the right. */
+
+.loupe { padding: 0 var(--gutter) var(--sp-12); }
+.loupe-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-4) 0 var(--sp-6);
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--glass);
+}
+.loupe-bar > .back { justify-self: start; }
+.loupe-step { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.loupe-step .quiet { padding: 4px 6px; }
+.loupe-kept { justify-self: end; }
+
+.loupe-grid { display: grid; grid-template-columns: fit-content(62%) minmax(260px, 1fr); gap: var(--sp-8) var(--sp-12); align-items: start; }
+.loupe-media { margin: 0; position: sticky; top: 64px; min-width: 0; }
+.loupe-print {
+  --fit: calc(100dvh - 210px);
+  position: relative;
+  width: calc(var(--fit) * var(--ar, 1.33));
+  max-width: 100%;
+  aspect-ratio: var(--ar, 1.33);
+  border-radius: var(--radius-frame);
+  background: var(--latent);
+  box-shadow: var(--frame-contact);
+  overflow: hidden;
+}
+.loupe-img { display: block; width: 100%; height: 100%; object-fit: cover; transition: filter var(--dur-develop) var(--ease-settle), opacity var(--dur-develop) var(--ease-settle); }
+.loupe-print.is-developing .loupe-img { filter: var(--developing-filter); opacity: var(--developing-opacity); }
+.loupe-print::before { content: ""; position: absolute; inset: 0; z-index: 2; box-shadow: inset 0 0 0 1px var(--frame-edge); border-radius: inherit; pointer-events: none; }
+.loupe-print::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-image: var(--grain-image);
+  background-size: 160px;
+  opacity: var(--frame-grain-opacity);
+  mix-blend-mode: var(--frame-grain-blend);
+  pointer-events: none;
+}
+.loupe-print.is-failed::after { background-image: none; background-color: var(--failed-veil); opacity: 1; mix-blend-mode: normal; }
+.loupe-print.is-failed::before { box-shadow: inset 0 -2px 0 var(--failed), inset 0 0 0 1px var(--frame-edge); }
+.loupe-matte {
+  --fit: calc(100dvh - 260px);
+  position: relative;
+  width: calc(var(--fit) * var(--ar, 1.33));
+  max-width: 100%;
+  max-height: 60dvh;
+  aspect-ratio: var(--ar, 1.33);
+  border-radius: var(--radius-frame);
+  background: var(--latent);
+  box-shadow: var(--frame-contact);
+}
+.loupe-matte .dom { position: absolute; left: 8px; bottom: 6px; color: var(--latent-ink); }
+.loupe-text { max-width: 36ch; padding: var(--sp-6) 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.loupe-audio { width: min(420px, 100%); }
+.loupe-transcript { margin-top: var(--sp-4); max-width: var(--measure); }
+
+/* One order of weight: the print and the owner's note, then the look in a single line, then where it sits, then the rest folded away. */
+.loupe-side { min-width: 0; display: grid; gap: var(--sp-6); align-content: start; }
+.loupe-side > * { margin: 0; }
+.note-edit { margin: 0 0 calc(-1 * var(--sp-2)); }
+.note-input {
+  display: block;
+  width: 100%;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  border: 0;
+  border-bottom: var(--hairline) solid transparent;
+  border-radius: 0;
+  padding: 2px 0;
+  color: var(--pencil);
+}
+.note-input::placeholder { color: var(--ink-3); opacity: 1; }
+.note-input:hover { border-bottom-color: var(--rule); }
+.note-input:focus { outline: none; border-bottom-color: var(--live); }
+.note-input:focus-visible { outline: none; }
+.fail-line { color: var(--failed); }
+
+.loupe-look { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); }
+.hexes { display: flex; flex-wrap: wrap; gap: 4px; }
+.hex { position: relative; display: inline-flex; padding: 0; background: none; border: 0; border-radius: 3px; cursor: pointer; }
+.hex .chip-sw { width: 22px; height: 22px; border-radius: 3px; }
+.hex:hover .chip-sw { box-shadow: inset 0 0 0 1px var(--frame-edge), 0 0 0 2px var(--glass), 0 0 0 3px var(--ink-3); }
+.hex-tip {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  z-index: 4;
+  display: none;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  background: var(--glass);
+  border: var(--hairline) solid var(--rule);
+  border-radius: var(--radius-control);
+  color: var(--ink-2);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.hex:hover .hex-tip, .hex:focus-visible .hex-tip { display: block; }
+.chip-sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--frame-edge); }
+.mood { color: var(--ink-2); }
+
+.loupe-sort { display: grid; gap: var(--sp-3); }
+.group-list { display: grid; gap: 4px; }
+.group-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--sp-3); color: var(--ink-2); }
+.group-name { color: var(--ink-2); }
+.group-list .why { color: var(--ink-3); }
+.group-list li.meta { color: var(--ink-3); }
+.group-add { margin-top: 2px; }
+.group-input, .tag-input {
+  width: min(100%, 26ch);
+  background: transparent;
+  border: 0;
+  border-bottom: var(--hairline) solid var(--rule);
+  padding: 3px 0;
+  color: var(--ink);
+  border-radius: 0;
+}
+.group-input::placeholder, .tag-input::placeholder { color: var(--ink-3); opacity: 1; }
+.group-input:focus, .tag-input:focus { outline: none; border-bottom-color: var(--live); }
+.group-input:focus-visible, .tag-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.tags-block { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.tags { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.tags:empty { display: none; }
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--ink-2);
+  border: var(--hairline) solid var(--rule);
+  border-radius: var(--radius-control);
+  padding: 2px 3px 2px 8px;
+}
+.tag.is-owner { border-color: var(--ink-3); }
+.tag-x { display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; background: none; border: 0; color: var(--ink-3); border-radius: var(--radius-control); }
+.tag-x:hover { color: var(--ink); }
+.tag-x .ic { width: 12px; height: 12px; }
+.tag-add { display: flex; align-items: baseline; gap: var(--sp-4); }
+.tag-error { color: var(--failed); }
+
+/* Everything operational lives in one closed disclosure. */
+.about { border-top: var(--hairline) solid var(--rule); padding-top: var(--sp-3); }
+.about summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 4px 0;
+  color: var(--ink-2);
+  list-style: none;
+  cursor: pointer;
+  border-radius: var(--radius-control);
+}
+.about summary::-webkit-details-marker { display: none; }
+.about summary .ic, .received summary .ic { margin: 0 -4px 0 -6px; transition: transform var(--dur-dial) var(--ease-out); }
+.about[open] summary .ic, .received[open] summary .ic { transform: rotate(90deg); }
+.about summary:hover { color: var(--ink); }
+.facts { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: var(--sp-2) var(--sp-4); margin-top: var(--sp-3); color: var(--ink-2); }
+.facts dt { color: var(--ink-3); }
+.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.facts .path { color: var(--ink-2); }
+.facts .words { color: var(--ink-2); }
+.facts .words.is-full { display: block; white-space: pre-line; }
+.chemistry { display: inline-flex; align-items: center; gap: 6px; }
+.ic-s { width: 16px; height: 16px; }
+.handed { display: grid; gap: 2px; }
+.confirm { margin-top: var(--sp-2); padding: var(--sp-3); border: var(--hairline) solid var(--rule); border-radius: var(--radius-control); color: var(--ink-2); }
+.confirm p { margin: 0 0 var(--sp-2); }
+.confirm-actions { display: flex; gap: var(--sp-6); margin: 0 !important; }
+.loupe-foot { padding-top: var(--sp-4); }
+.loupe-foot .let-go { margin-left: -10px; color: var(--ink-3); }
+.loupe-foot .let-go:hover { color: var(--failed); }
+
+@media (max-width: 959px) {
+  .loupe-grid { grid-template-columns: minmax(0, 1fr); gap: var(--sp-6); }
+  .loupe-media { position: static; }
+  .loupe-print, .loupe-matte { --fit: min(56dvh, 520px); }
+}
+@media (max-width: 599px) {
+  .loupe-bar { grid-template-columns: 1fr auto; row-gap: var(--sp-2); }
+  .loupe-bar > span:empty { display: none; }
+  .loupe-step { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
+}

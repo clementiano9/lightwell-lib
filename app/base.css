@@ -1,0 +1,401 @@
+/* Base: ground, grain, shell, top bar, quiet controls. Colour and spacing come from tokens.css; type comes from the roles in type.css. */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+:root {
+  --room: 12px;                 /* paper showing around the lit glass */
+  --row-h: 132px;               /* ledge row height, desktop */
+  --top-pad: 16px;
+  --panel-max: 1360px;
+  --on-veil: #F8F0EB;           /* words on the failed veil, which is dark in both themes */
+}
+@media (max-width: 760px) {
+  :root { --row-h: 96px; --room: 0px; }
+}
+
+html {
+  height: 100%;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  background-image: var(--grain-image);
+  background-size: var(--grain-size);
+  opacity: var(--grain-opacity);
+  mix-blend-mode: var(--grain-blend);
+}
+
+[hidden] { display: none !important; }
+.vh {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+a { color: var(--live); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+button { font: inherit; color: inherit; letter-spacing: inherit; cursor: pointer; }
+h1, h2, h3, h4, p { margin: 0; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+img { display: block; }
+::selection { background: var(--select); color: var(--ink); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-control); }
+main:focus, main:focus-visible, [tabindex="-1"]:focus, [tabindex="-1"]:focus-visible { outline: none; }
+h1, h2, .title, .display, .note { text-wrap: balance; }
+
+.skip {
+  position: fixed;
+  left: 12px;
+  top: -80px;
+  z-index: 70;
+  padding: 8px 12px;
+  background: var(--glass);
+  border: var(--hairline) solid var(--rule);
+  border-radius: var(--radius-control);
+}
+.skip:focus { top: 12px; }
+
+.ic {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: var(--stroke-icon);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+/* The shell: a lit sheet of glass on the paper. The document never scrolls; #base does. */
+.app {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  width: calc(100% - 2 * var(--room));
+  max-width: var(--panel-max);
+  height: calc(100dvh - 2 * var(--room));
+  margin: var(--room) auto;
+  background: var(--glass);
+  border: var(--hairline) solid var(--rule);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+@media (max-width: 760px) {
+  .app { border: 0; border-radius: 0; }
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-6);
+  padding: var(--top-pad) var(--gutter);
+  flex: none;
+}
+.wordmark {
+  color: var(--ink);
+  white-space: nowrap;
+}
+.wordmark:hover { text-decoration: none; }
+
+.search {
+  flex: 1 1 auto;
+  max-width: 360px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 5px 2px;
+  border-bottom: var(--hairline) solid var(--rule);
+  color: var(--ink-3);
+}
+.search:focus-within { border-bottom-color: var(--live); outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  padding: 0;
+}
+.search input::placeholder { color: var(--ink-3); opacity: 1; }
+.search input::-webkit-search-cancel-button, .search input::-webkit-search-decoration { appearance: none; -webkit-appearance: none; }
+
+.dials { display: flex; align-items: center; gap: var(--sp-6); margin-left: auto; }
+.places { display: flex; align-items: center; gap: var(--sp-4); margin-left: var(--sp-2); }
+.dials[hidden] + .places { margin-left: auto; }
+.search + .places, .search + .light-btn + .places { margin-left: auto; }
+.places a {
+  color: var(--ink-2);
+  padding: 4px 2px;
+}
+.places a:hover { color: var(--ink); text-decoration: none; }
+.places a[aria-current="page"] { color: var(--ink); box-shadow: inset 0 -1px 0 var(--ink-3); }
+
+/* Quiet button: no fill anywhere in the system. */
+.quiet, button.quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--ink-2);
+  background: none;
+  border: var(--hairline) solid transparent;
+  border-radius: var(--radius-control);
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.quiet:hover { color: var(--ink); border-color: var(--rule); background: var(--glass); }
+.quiet[aria-pressed="true"] { color: var(--ink); border-color: var(--ink-3); }
+.quiet[disabled] { opacity: 1; color: var(--ink-3); cursor: default; }
+.quiet[disabled]:hover { border-color: transparent; background: none; }
+
+/* Selectable list item: the Sheets list and the Settings nav. Text sits on the content edge and the quiet fill hangs out into the gutter.
+   Selection is the fill plus ink type (aria-current carries it for assistive technology); there is no rail, bar or border on either side. */
+.pick {
+  display: block;
+  margin-inline: calc(-1 * var(--sp-3));
+  padding: var(--sp-3);
+  color: var(--ink-2);
+  border-radius: var(--radius-control);
+}
+.pick:hover { color: var(--ink); background: var(--paper); text-decoration: none; }
+.pick[aria-current="page"] { color: var(--ink); background: var(--ledge); }
+
+/* Back control: a chevron and a label, no box. The chevron's ink starts at the content edge (the icon box is 7px wider on the left, so it hangs out),
+   and a pseudo-element lifts the hit area to 44px without moving anything. It is 34px high, the height of a quiet button with its icon,
+   so in every bar it is as tall as the row and sits 16px from the top and 24px above the next block. */
+.back {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  min-height: 34px;
+  padding: 0;
+  color: var(--ink-2);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.back .ic { margin-left: -7px; }
+.back::after { content: ""; position: absolute; inset: -5px calc(-1 * var(--sp-2)); }
+.back:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--ink-3); text-underline-offset: 3px; }
+
+/* A quiet link is the same control in the live hue, no icon. */
+button.link {
+  font: inherit;
+  color: var(--live);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  border-radius: var(--radius-control);
+}
+button.link:hover { text-decoration: underline; text-underline-offset: 3px; }
+button.link[disabled] { color: var(--ink-3); cursor: default; text-decoration: none; }
+
+/* Dials: two labelled sliders. Name, the two ends, a hairline track with a tick at the middle, a ring-and-dot thumb. */
+lw-dial { display: inline-flex; align-items: center; gap: var(--sp-2); }
+lw-dial .dial-name { color: var(--ink-2); margin-right: var(--sp-1); }
+lw-dial .dial-end { color: var(--ink-3); }
+lw-dial[data-side="start"] .is-start, lw-dial[data-side="end"] .is-end { color: var(--ink); }
+lw-dial input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 88px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: var(--radius-control);
+}
+lw-dial input[type="range"]::-webkit-slider-runnable-track {
+  height: 24px;
+  background:
+    linear-gradient(var(--ink-3), var(--ink-3)) 0 50% / 100% 1px no-repeat,
+    linear-gradient(var(--ink-3), var(--ink-3)) 50% 50% / 1px 9px no-repeat;
+}
+lw-dial input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 4px;
+  border-radius: 50%;
+  border: var(--hairline) solid var(--ink-2);
+  background: radial-gradient(circle, var(--ink) 0 1.5px, var(--glass) 2px);
+}
+lw-dial[data-set] input[type="range"]::-webkit-slider-thumb { border-color: var(--ink); }
+lw-dial input[type="range"]::-moz-range-track { height: 1px; background: var(--ink-3); }
+lw-dial input[type="range"]::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: var(--hairline) solid var(--ink-2);
+  background: radial-gradient(circle, var(--ink) 0 1.5px, var(--glass) 2px);
+}
+.dials .dial-reset { visibility: hidden; }
+.dials[data-set] .dial-reset { visibility: visible; }
+
+.dial-hint {
+  padding: 0 var(--gutter) var(--sp-3);
+  color: var(--pencil);
+  transition: opacity var(--dur-reveal) var(--ease-out), visibility 0s linear var(--dur-reveal);
+}
+.dial-hint.is-fading { opacity: 0; visibility: hidden; }
+.dial-hint .link { margin-left: var(--sp-2); }
+
+.dial-note {
+  padding: 0 var(--gutter) var(--sp-3);
+  color: var(--pencil);
+}
+
+/* Stage: the base view scrolls, the drawer and the loupe lie over it. */
+.stage { position: relative; flex: 1 1 auto; min-height: 0; }
+.scroll {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+}
+.layer {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  z-index: 10;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+}
+.drawer { background: var(--ledge); border-top: var(--hairline) solid var(--rule); animation: drawer-in var(--dur-loupe) var(--ease-settle); }
+.loupe-layer { z-index: 12; background: var(--glass); animation: fade-in var(--dur-reveal) var(--ease-out); }
+@keyframes drawer-in { from { transform: translateY(16px); opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } }
+
+.quiet-line {
+  position: fixed;
+  left: 24px;
+  bottom: 24px;
+  z-index: 40;
+  max-width: min(420px, calc(100vw - 48px));
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-4);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--glass);
+  border: var(--hairline) solid var(--rule);
+  border-radius: var(--radius-control);
+  color: var(--ink-2);
+}
+.quiet-line .quiet-text { overflow-wrap: anywhere; }
+
+.kept-mark {
+  position: fixed;
+  right: calc(var(--room) + var(--sp-4));
+  bottom: calc(var(--room) + var(--sp-4));
+  z-index: 41;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: min(288px, calc(100vw - 32px));
+  height: 52px;
+  padding: 0 var(--sp-4) 0 var(--sp-2);
+  background: var(--glass);
+  border: var(--hairline) solid var(--rule);
+  border-radius: var(--radius-control);
+  color: var(--ink-2);
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity var(--dur-kept-out) var(--ease-out);
+  animation: mark-in var(--dur-kept-in) var(--ease-out);
+}
+.kept-mark.leaving { opacity: 0; }
+.mark-thumb {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-frame);
+  background: var(--latent);
+  box-shadow: var(--frame-contact);
+  filter: grayscale(1);
+}
+.mark-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--grain-image);
+  background-size: 160px;
+  opacity: calc(var(--frame-grain-opacity) * 2);
+  mix-blend-mode: var(--frame-grain-blend);
+}
+@keyframes mark-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* Motion: the tokens already shorten durations under the system setting; the in-app override does the same. */
+:root[data-motion="reduce"] {
+  --dur-reveal: 120ms;
+  --dur-kept-in: 0ms;
+  --dur-kept-out: 120ms;
+  --dur-loupe: 0ms;
+  --dur-develop: 0ms;
+  --dur-sweep: 0ms;
+  --dur-dial: 0ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition-duration: 0s !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
+}
+:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}
+
+/* Narrow window (step 6 B2): the sliders fold behind one "colour and light" button, then the places fold under the search. */
+.top .light-btn { display: none; }
+@media (max-width: 959px) {
+  .top { flex-wrap: wrap; gap: var(--sp-3) var(--sp-4); }
+  .top .light-btn:not([hidden]) { display: inline-flex; margin-left: auto; }
+  lw-dial .dial-name { min-width: 3.4em; }
+  .dials { display: none; flex-wrap: wrap; flex-basis: 100%; order: 10; margin-left: 0; gap: var(--sp-2) var(--sp-6); padding: var(--sp-2) 0 0; }
+  .top.show-light .dials { display: flex; }
+  .places { margin-left: 0; }
+  .top .light-btn:not([hidden]) ~ .places { margin-left: 0; }
+}
+@media (max-width: 599px) {
+  :root { --top-pad: 12px; }
+  .top { gap: var(--sp-2) var(--sp-3); }
+  .search { order: 5; flex-basis: 100%; max-width: none; }
+  .places { margin-left: auto; }
+  .top .light-btn:not([hidden]) { margin-left: 0; }
+  .dials { order: 6; }
+  .quiet-line { left: 12px; bottom: 12px; }
+  .kept-mark { right: var(--sp-3); bottom: var(--sp-3); width: min(288px, calc(100vw - 24px)); }
+}

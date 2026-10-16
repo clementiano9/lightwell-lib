@@ -1,0 +1,108 @@
+/* Type roles: the one file that says which role an element speaks in. Loaded last.
+   A role is a --text-* token plus the --tracking-* token of the same name (both in tokens.css). Case is as written in the copy.
+   Nothing else in app/ sets font, letter-spacing or text-transform; scripts/tokens-check.ts fails if it does. One named exception is below.
+   The table of roles is in ux-steps/UX-DESIGN-SYSTEM.md. */
+
+/* Starting point: body text. Controls and bare headings take the role of the place they sit in. */
+body { font: var(--text-body); letter-spacing: var(--tracking-body); }
+h1, h2, h3, h4, b, strong, button, input, textarea, select { font: inherit; letter-spacing: inherit; }
+
+/* display: the one big line of a nearly empty screen */
+.display { font: var(--text-display); letter-spacing: var(--tracking-display); }
+
+/* title: the one headline of a screen */
+.title,
+.page-title,
+.sheet-task-line,
+.rename.rename-title { font: var(--text-title); letter-spacing: var(--tracking-title); }
+
+/* ledge: a name the owner reads as a place */
+.wordmark,
+.ledge-name,
+.rename,
+.sheets-view .page-title { font: var(--text-ledge); letter-spacing: var(--tracking-ledge); }
+
+/* note: the owner's pencil, and the margin lines written in the owner's voice */
+.note,
+.note-input,
+.dial-hint,
+.dial-note { font: var(--text-note); letter-spacing: var(--tracking-note); }
+/* The one exception to "italic belongs to note": the Loupe's note is the title role set in italic, the only title-level line on that screen.
+   scripts/tokens-check.ts allows exactly this rule and fails on any other italic. */
+.loupe-side .note-input { font: italic var(--text-title); letter-spacing: var(--tracking-title); }
+/* heading: the name of one listed item */
+.entry-title { font: var(--text-heading); letter-spacing: var(--tracking-heading); }
+
+/* body: running text, fields and navigation */
+.voice-s,
+.search input,
+.fixer-input,
+.ways,
+.radio,
+.seg,
+.checks,
+.settings-nav a { font: var(--text-body); letter-spacing: var(--tracking-body); }
+
+/* label: controls and small headings */
+.label,
+.skip,
+.places a,
+.quiet,
+button.quiet,
+.back,
+lw-dial .dial-name,
+.lead-actions,
+.way-key,
+.local,
+.sheet-who,
+.received summary,
+.about summary,
+.group-list li,
+.group-name,
+.setting-title,
+.rail ol { font: var(--text-label); letter-spacing: var(--tracking-label); }
+
+/* meta: facts, paths, dates, hints and quiet links */
+.meta,
+.sheet-task-line.meta,
+.group-list li.meta,
+lw-dial .dial-end,
+.dials .dial-reset,
+.dial-hint .link,
+.quiet-line,
+.kept-mark,
+.banner,
+.fixer,
+.fixer button.link,
+.ledge-head > button.link,
+.row-end,
+.handle a,
+.frame .dom,
+.loupe-matte .dom,
+.deep .ledge-head.always .why,
+.path-line,
+.cmd,
+.matched,
+.rank,
+.sheet-task,
+.sheet-tools,
+.terminal,
+.pal-row,
+.chips .hx,
+.patch-grid,
+.radio .key,
+.group-head .link,
+button.take-out,
+.check-status,
+.hex-tip,
+.group-list .why,
+.group-list .link,
+.group-input,
+.tag-input,
+.tag,
+.tag-error,
+.facts,
+.confirm { font: var(--text-meta); letter-spacing: var(--tracking-meta); }
+
+/* stamp: the line a sheet opens with */
+.stamp { font: var(--text-stamp); letter-spacing: var(--tracking-stamp); }

@@ -1,0 +1,35 @@
+#!/bin/sh
+# Stand-in for yt-dlp in tests: writes a canned info.json, caption file and thumbnail next to the -o template.
+# FAKE_YTDLP_LOG, when set, receives the arguments it was called with.
+if [ -n "${FAKE_YTDLP_LOG:-}" ]; then echo "$*" >> "$FAKE_YTDLP_LOG"; fi
+case "$*" in *--version*) echo "2024.09.27"; exit 0 ;; esac
+ARGS="$*"
+tmpl=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o) tmpl="$2"; shift ;;
+  esac
+  shift
+done
+[ -n "$tmpl" ] || tmpl="./video.%(ext)s"
+base=$(printf '%s' "$tmpl" | sed -e 's/%(id)s/fakeid/g' -e 's/\.%(ext)s$//')
+mkdir -p "$(dirname "$base")"
+case "$ARGS" in *--skip-download*) ;; *) printf 'fake video bytes' > "$base.mp4"; exit 0 ;; esac
+cat > "$base.info.json" <<'JSON'
+{"id":"fakeid","title":"Dusk Poster Reel","uploader":"Fox Studio","tags":["dusk","poster","warm light colour grade"],"duration":42,"description":"A short reel about warm dusk posters."}
+JSON
+cat > "$base.en.vtt" <<'VTT'
+WEBVTT
+
+00:00:00.000 --> 00:00:02.000
+Keep the dusk light
+
+00:00:02.000 --> 00:00:04.000
+Keep the dusk light
+for the game menu
+
+00:00:04.000 --> 00:00:06.000
+for the game menu
+VTT
+printf '%s' '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAwAEADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAXEAEBAQEAAAAAAAAAAAAAAAAAE2EU/8QAFgEBAQEAAAAAAAAAAAAAAAAAAAQF/8QAFREBAQAAAAAAAAAAAAAAAAAAABL/2gAMAwEAAhEDEQA/ALV9L6m30vrGhr0pX0vqbfS+kFKV9L6m30vpBSlfS+pt9L6QUmXLpt9L6shPSlcum30vpBSlcum30vpBSlcum30vpBSbfS+pnQdCyE9Kd9L6mdB0EFKd9L6mdB0EFKd9L6mdB0EFP//Z' | base64 -d > "$base.jpg"
+exit 0

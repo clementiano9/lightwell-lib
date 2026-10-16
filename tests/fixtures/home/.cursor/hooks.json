@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "hooks": {
+    "afterFileEdit": [
+      {
+        "command": "./hooks/format.sh"
+      }
+    ],
+    "sessionStart": [
+      {
+        "command": "./hooks/session-init.sh"
+      },
+      {
+        "command": "/usr/local/bin/other hook cursorish"
+      }
+    ]
+  }
+}

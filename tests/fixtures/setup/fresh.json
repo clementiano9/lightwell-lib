@@ -1,0 +1,188 @@
+{
+  "schema": 1,
+  "home": "/Users/test",
+  "app": {
+    "screen_recording": "not_asked",
+    "login_item": "not_registered"
+  },
+  "dry_runs": {
+    "claude": {
+      "files": [
+        {
+          "path": "/Users/test/.claude/settings.json",
+          "diff": "--- /dev/null\n+++ /Users/test/.claude/settings.json\n@@ -0,0 +1,2 @@\n+{\n+  \"hooks\": {}\n"
+        }
+      ]
+    },
+    "codex": {
+      "files": [
+        {
+          "path": "/Users/test/.codex/hooks.json",
+          "diff": "--- /dev/null\n+++ /Users/test/.codex/hooks.json\n@@ -0,0 +1,2 @@\n+{\n+  \"hooks\": {}\n"
+        }
+      ]
+    }
+  },
+  "rows": [
+    {
+      "id": "screen_recording",
+      "state": "unknown_from_cli",
+      "label": "Screen Recording",
+      "detail": "Lightwell only saves the region you drag. The app checks whether access is granted.",
+      "action": {
+        "kind": "app",
+        "label": "Request access",
+        "target": "request_screen_recording"
+      },
+      "blocked_24h": 0
+    },
+    {
+      "id": "background_item",
+      "state": "unknown_from_cli",
+      "label": "Open at login",
+      "detail": "The app checks whether Lightwell opens when you log in.",
+      "action": {
+        "kind": "app",
+        "label": "Open at login",
+        "target": "login_item"
+      }
+    },
+    {
+      "id": "phone_inbox",
+      "state": "todo",
+      "label": "Phone inbox",
+      "detail": "Neither Lightwell Inbox folder exists yet.",
+      "action": {
+        "kind": "open",
+        "label": "Get the Shortcut",
+        "target": "https://www.icloud.com/shortcuts/abc123"
+      },
+      "folders": [
+        {
+          "path": "/Users/test/Library/Mobile Documents/com~apple~CloudDocs/Lightwell Inbox",
+          "source": "default",
+          "status": "missing",
+          "waiting": null,
+          "detail": ""
+        }
+      ],
+      "shortcut_url": "https://www.icloud.com/shortcuts/abc123",
+      "received": false
+    },
+    {
+      "id": "chrome_host",
+      "state": "todo",
+      "label": "Chrome",
+      "detail": "The Chrome host is not installed.",
+      "action": {
+        "kind": "cli",
+        "label": "Install",
+        "args": [
+          "install",
+          "chrome"
+        ]
+      }
+    },
+    {
+      "id": "chrome_seen",
+      "state": "unavailable",
+      "label": "Chrome extension",
+      "detail": "Install the Chrome host first.",
+      "extension_dir": "/Users/test/lightwell/extension",
+      "extensions_url": "chrome://extensions"
+    },
+    {
+      "id": "speech",
+      "state": "todo",
+      "label": "Voice notes",
+      "detail": "The speech model is not installed.",
+      "action": {
+        "kind": "cli",
+        "label": "Download now",
+        "args": [
+          "doctor",
+          "--install-speech"
+        ]
+      },
+      "locale": "en-US"
+    },
+    {
+      "id": "shim",
+      "state": "ok",
+      "label": "taste command",
+      "detail": "The taste command is installed.",
+      "path": "/Users/test/.local/bin/taste",
+      "target": "/Applications/Lightwell.app/Contents/MacOS/taste",
+      "on_path": true,
+      "hint": null
+    },
+    {
+      "id": "claude",
+      "state": "todo",
+      "label": "Claude Code",
+      "detail": "Found Claude Code 2.1.100. Connect it so it can use your references.",
+      "action": {
+        "kind": "cli",
+        "label": "Connect",
+        "args": [
+          "install",
+          "claude"
+        ]
+      },
+      "detected": true,
+      "path": "/usr/local/bin/claude",
+      "version": "1.0.0",
+      "installed": false,
+      "verified": false,
+      "hooks_supported": true,
+      "integration": "not found"
+    },
+    {
+      "id": "codex",
+      "state": "todo",
+      "label": "Codex",
+      "detail": "Found Codex 0.56.0. Its hooks need 0.116.0 or newer, so update it, then connect.",
+      "action": {
+        "kind": "cli",
+        "label": "Connect",
+        "args": [
+          "install",
+          "codex"
+        ]
+      },
+      "detected": true,
+      "path": "/usr/local/bin/codex",
+      "version": "0.56.0",
+      "installed": false,
+      "verified": false,
+      "hooks_supported": false,
+      "integration": "not found"
+    },
+    {
+      "id": "gemini",
+      "state": "unavailable",
+      "label": "Gemini CLI",
+      "detail": "Gemini CLI was not found on this Mac.",
+      "detected": false,
+      "path": null,
+      "version": null,
+      "installed": false,
+      "verified": false,
+      "hooks_supported": null,
+      "integration": "not found"
+    },
+    {
+      "id": "cursor",
+      "state": "unavailable",
+      "label": "Cursor",
+      "detail": "Cursor was not found on this Mac.",
+      "detected": false,
+      "path": null,
+      "version": null,
+      "installed": false,
+      "verified": false,
+      "hooks_supported": null,
+      "integration": "not found"
+    }
+  ]
+}

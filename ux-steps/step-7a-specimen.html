@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lightwell specimen</title>
+<link rel="stylesheet" href="design-tokens.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html { font-optical-sizing: auto; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: var(--text-body); letter-spacing: var(--tracking-meta);
+    font-variant-numeric: tabular-nums;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+    background-image: var(--grain-image); background-size: var(--grain-size);
+    opacity: var(--grain-opacity); mix-blend-mode: var(--grain-blend);
+  }
+  a { color: var(--live); text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  button.link { font: inherit; color: var(--live); background: none; border: 0; padding: 0; cursor: pointer; border-radius: var(--radius-control); }
+  button.link:hover { text-decoration: underline; text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-control); }
+  ::selection { background: var(--select); color: var(--ink); }
+
+  .page { max-width: 1120px; margin: 0 auto; padding: 0 var(--gutter) var(--sp-24); }
+  header.top {
+    display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-6);
+    padding: var(--sp-12) 0 var(--sp-8);
+  }
+  .wordmark { font: var(--text-display); margin: 0; letter-spacing: -0.01em; }
+  .wordmark small { display: block; font: var(--text-meta); color: var(--ink-3); margin-top: var(--sp-2); letter-spacing: var(--tracking-meta); }
+  nav.toc { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-6); font: var(--text-label); color: var(--ink-2); }
+  nav.toc a { color: inherit; }
+  nav.toc a:hover { color: var(--ink); text-decoration: none; }
+
+  section { padding: var(--sp-12) 0; border-top: var(--hairline) solid var(--rule); }
+  h2 { font: var(--text-ledge); margin: 0 0 var(--sp-6); color: var(--ink); font-weight: 400; }
+  h2 .sub { font: var(--text-label); color: var(--ink-3); margin-left: var(--sp-2); }
+  p.lede { max-width: var(--measure); color: var(--ink-2); margin: 0 0 var(--sp-8); }
+  .meta { font: var(--text-meta); color: var(--ink-3); letter-spacing: var(--tracking-meta); }
+  .label { font: var(--text-label); color: var(--ink-2); }
+  .stamp { font: var(--text-stamp); letter-spacing: var(--tracking-stamp); color: var(--ink-2); }
+  .note { font: var(--text-note); color: var(--pencil); }
+
+  /* icons */
+  .ic { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: var(--stroke-icon); stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: -5px; }
+  button.quiet {
+    display: inline-flex; align-items: center; gap: var(--sp-2);
+    font: var(--text-label); color: var(--ink-2); background: none; border: var(--hairline) solid transparent;
+    border-radius: var(--radius-control); padding: 6px 10px; cursor: pointer;
+  }
+  button.quiet:hover { color: var(--ink); border-color: var(--rule); background: var(--glass); }
+
+  /* palette */
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-4); }
+  .sw { border-radius: var(--radius-control); overflow: hidden; border: var(--hairline) solid var(--rule); background: var(--glass); }
+  .sw .chip { height: 72px; }
+  .sw .txt { padding: var(--sp-3); }
+  .sw .txt b { display: block; font: var(--text-label); color: var(--ink); }
+  .sw .txt span { display: block; font: var(--text-meta); color: var(--ink-3); margin-top: 2px; }
+  .pairs { margin-top: var(--sp-8); display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sp-3); }
+  .pair { display: flex; align-items: center; justify-content: space-between; padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-control); border: var(--hairline) solid var(--rule); }
+  .pair .meta { color: inherit; opacity: .8; }
+
+  /* type */
+  .type-row { display: grid; grid-template-columns: 160px 1fr; gap: var(--sp-6); padding: var(--sp-4) 0; border-bottom: var(--hairline) solid var(--rule); align-items: baseline; }
+  .type-row:last-child { border-bottom: 0; }
+  .t-display { font: var(--text-display); }
+  .t-title { font: var(--text-title); }
+  .t-ledge { font: var(--text-ledge); }
+  .t-note { font: var(--text-note); color: var(--pencil); }
+  .t-body { font: var(--text-body); max-width: var(--measure); }
+  .t-label { font: var(--text-label); }
+  .t-meta { font: var(--text-meta); color: var(--ink-3); }
+  .t-stamp { font: var(--text-stamp); letter-spacing: var(--tracking-stamp); }
+
+  /* glass surface = app screen mock */
+  .screen {
+    background: var(--glass); border: var(--hairline) solid var(--rule); border-radius: var(--radius-panel);
+    padding: var(--sp-8); position: relative; overflow: hidden;
+  }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-6); margin-bottom: var(--sp-12); }
+  .bar .brand { font: var(--text-ledge); }
+  .search {
+    flex: 1; max-width: 360px; display: flex; align-items: center; gap: var(--sp-2);
+    border-bottom: var(--hairline) solid var(--rule); padding: 6px 2px; color: var(--ink-3); font: var(--text-body);
+  }
+  .search i { font-style: normal; color: var(--ink-3); }
+  .dials { display: flex; gap: var(--sp-4); align-items: center; }
+  .dial { display: inline-flex; align-items: center; gap: var(--sp-2); font: var(--text-meta); color: var(--ink-2); }
+  .dial .d { width: 26px; height: 26px; border-radius: var(--radius-dial); border: var(--hairline) solid var(--ink-3); position: relative; }
+  .dial .d::after { content: ""; position: absolute; left: 50%; top: 50%; width: 9px; height: 1.5px; background: var(--ink); transform-origin: 0 50%; transform: rotate(var(--angle, -40deg)); border-radius: 1px; }
+  .dial .d::before { content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px; border-radius: 50%; background: var(--ink); }
+
+  .shelf { display: grid; grid-template-columns: minmax(220px, 360px) 1fr; gap: var(--sp-8); align-items: end; margin-bottom: var(--sp-12); }
+  .shelf .words { padding-bottom: var(--sp-2); }
+  .shelf .label { display: block; margin-bottom: var(--sp-3); color: var(--ink-3); }
+  .shelf .note { display: block; margin-bottom: var(--sp-3); }
+  .shelf .meta { display: block; }
+  .pal { display: inline-flex; gap: 3px; margin-top: var(--sp-3); }
+  .pal i { width: 14px; height: 10px; display: block; border-radius: 1px; }
+
+  .ledge { margin-bottom: var(--gap-ledge); }
+  .ledge-head { display: flex; align-items: baseline; gap: var(--sp-4); margin-bottom: var(--sp-3); min-height: 26px; }
+  .ledge-head h3 { font: var(--text-ledge); margin: 0; font-weight: 400; }
+  .fixer { font: var(--text-meta); color: var(--ink-3); opacity: 0; transition: opacity var(--dur-reveal) var(--ease-out); display: flex; gap: var(--sp-4); }
+  .ledge:hover .fixer, .ledge:focus-within .fixer { opacity: 1; }
+  .fixer button.link { font: var(--text-meta); }
+  .ledge-row { display: flex; gap: var(--gap-frame); align-items: flex-end; height: 132px; }
+
+  /* frames */
+  .frame {
+    height: 100%; aspect-ratio: var(--ar, 4/3); border-radius: var(--radius-frame); position: relative; overflow: hidden;
+    background: var(--print, var(--latent)); box-shadow: var(--frame-contact); flex: none;
+    transition: filter var(--dur-develop) var(--ease-settle), opacity var(--dur-develop) var(--ease-settle);
+  }
+  .frame::before { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px var(--frame-edge); border-radius: inherit; pointer-events: none; z-index: 2; }
+  .frame::after { content: ""; position: absolute; inset: 0; background-image: var(--grain-image); background-size: 160px; opacity: var(--frame-grain-opacity); mix-blend-mode: var(--frame-grain-blend); pointer-events: none; }
+  .frame.latent { background: var(--latent); }
+  .frame .dom { position: absolute; left: 6px; right: 6px; bottom: 5px; z-index: 1; font: var(--text-meta); color: var(--latent-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .frame.latent::after { opacity: calc(var(--frame-grain-opacity) * 2); }
+  .frame.developing { filter: var(--developing-filter); opacity: var(--developing-opacity); }
+  .frame.failed::after { background-image: none; background-color: var(--failed-veil); opacity: 1; mix-blend-mode: normal; }
+  .frame.failed::before { box-shadow: inset 0 -2px 0 var(--failed), inset 0 0 0 1px var(--frame-edge); }
+  .frame.big { height: auto; width: 100%; }
+  .frame.sel::before { box-shadow: inset 0 0 0 2px var(--live), inset 0 0 0 3px var(--glass); }
+  .frame.demo { cursor: pointer; }
+
+  /* print recipes: gradients only */
+  .p-dusk { --print: radial-gradient(90% 70% at 30% 20%, rgba(255,230,200,.55), transparent 60%), linear-gradient(165deg, #E9B8A0 0%, #C77A6E 45%, #5B3B5A 100%); }
+  .p-fox { --print: linear-gradient(200deg, transparent 0 55%, rgba(120,70,60,.55) 55% 100%), linear-gradient(110deg, transparent 0 62%, rgba(90,60,70,.35) 62% 100%), linear-gradient(135deg, #F4DDA6 0%, #E8A96A 55%, #B86A4F 100%); }
+  .p-rose { --print: linear-gradient(0deg, transparent 0 22%, rgba(255,255,255,.92) 22% 70%, transparent 70%), linear-gradient(180deg, #B8697A, #C98791); }
+  .p-quiet { --print: linear-gradient(90deg, transparent 0 30%, #2A2622 30% 56%, transparent 56%), #F3EFE7; }
+  .p-moss { --print: radial-gradient(60% 50% at 70% 30%, rgba(220,230,180,.45), transparent 60%), linear-gradient(180deg, #8A9A64, #3F4A33); }
+  .p-sea { --print: linear-gradient(180deg, #8FB0B5 0 48%, #2E4A5A 48% 100%); }
+  .p-ochre { --print: radial-gradient(50% 60% at 50% 60%, #E3B35C, transparent 70%), linear-gradient(160deg, #D6A14A, #8B5A1E); }
+  .p-slate { --print: linear-gradient(90deg, transparent 0 48%, rgba(240,235,225,.75) 48% 49%, transparent 49%), linear-gradient(200deg, #6B7280, #2B2F3A); }
+  .p-cream { --print: radial-gradient(80% 60% at 20% 80%, #D9C7A4, transparent 65%), #EFE6D4; }
+
+  /* deep drawer */
+  .deep { display: flex; align-items: center; justify-content: space-between; padding-top: var(--sp-4); border-top: var(--hairline) solid var(--rule); color: var(--ink-3); }
+  .deep .handle { display: flex; align-items: center; gap: var(--sp-2); font: var(--text-meta); }
+
+  /* loupe */
+  .loupe { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr); gap: var(--sp-8); }
+  .loupe .side > * { margin: 0 0 var(--sp-6); }
+  .loupe .hexes { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); font: var(--text-meta); color: var(--ink-2); }
+  .loupe .hexes span { display: inline-flex; align-items: center; gap: 6px; }
+  .loupe .hexes i { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
+  .tags { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+  .tag { font: var(--text-meta); color: var(--ink-2); border: var(--hairline) solid var(--rule); border-radius: var(--radius-control); padding: 3px 8px; }
+  .kv { display: grid; grid-template-columns: 72px 1fr; gap: var(--sp-2) var(--sp-4); font: var(--text-meta); color: var(--ink-2); }
+  .kv b { font-weight: 400; color: var(--ink-3); }
+  .path { word-break: break-all; color: var(--ink-2); }
+
+  /* contact sheet */
+  .sheet { border-top: 2px solid var(--live); padding-top: var(--sp-3); }
+  .sheet .stampline { display: flex; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap; margin-bottom: var(--sp-2); }
+  .sheet .task { font: var(--text-title); margin: 0 0 var(--sp-8); max-width: var(--measure); }
+  .row { display: grid; grid-template-columns: 96px 1fr auto; gap: var(--sp-4) var(--sp-6); padding: var(--sp-4) 0; border-top: var(--hairline) solid var(--rule); align-items: start; }
+  .row .frame { height: 72px; }
+  .row .t { font: var(--text-body); color: var(--ink); }
+  .row .t b { font-weight: 500; }
+  .row .why { color: var(--ink-2); }
+  .row .acts { display: flex; gap: var(--sp-2); }
+  .patch { margin-top: var(--sp-6); padding-top: var(--sp-4); border-top: var(--hairline) solid var(--rule); display: grid; grid-template-columns: 72px 1fr; gap: var(--sp-2) var(--sp-4); font: var(--text-meta); color: var(--ink-2); }
+  .patch b { font-weight: 500; color: var(--ink-3); }
+  .earlier { margin-top: var(--sp-8); color: var(--ink-3); font: var(--text-meta); }
+
+  /* states */
+  .states { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--sp-6); }
+  .state .frame { height: 120px; margin-bottom: var(--sp-3); }
+  .state b { display: block; font: var(--text-label); color: var(--ink); }
+  .state span { display: block; font: var(--text-meta); color: var(--ink-3); margin-top: 2px; }
+  .state .fail { color: var(--failed); }
+
+  /* kept mark */
+  .kept { display: inline-flex; align-items: center; gap: var(--sp-3); background: var(--glass); border: var(--hairline) solid var(--rule); border-radius: var(--radius-control); padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-2); }
+  .kept .frame { height: 36px; }
+  .kept .meta { color: var(--ink-2); }
+
+  /* icon grid */
+  .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: var(--sp-3); }
+  .icon { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-2); border: var(--hairline) solid var(--rule); border-radius: var(--radius-control); background: var(--glass); color: var(--ink); }
+  .icon .ic { width: 24px; height: 24px; }
+  .icon span { font: var(--text-meta); color: var(--ink-3); text-align: center; }
+
+  /* empty */
+  .empty { padding: var(--sp-16) 0; max-width: 520px; }
+  .empty .t-title { margin: 0 0 var(--sp-3); }
+  .empty .meta { display: block; margin-top: var(--sp-6); }
+
+  @media (max-width: 760px) {
+    .shelf, .loupe { grid-template-columns: 1fr; }
+    .type-row { grid-template-columns: 1fr; gap: var(--sp-2); }
+    .row { grid-template-columns: 72px 1fr; }
+    .row .acts { grid-column: 2; }
+    .bar { flex-wrap: wrap; }
+    .ledge-row { height: 96px; overflow-x: auto; }
+    .screen { padding: var(--sp-4); }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-clip" viewBox="0 0 20 20"><path d="M3.5 7.5v-4h4M12.5 3.5h4v4M16.5 12.5v4h-4M7.5 16.5h-4v-4"/></symbol>
+  <symbol id="i-loupe" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.5 12.5l4 4"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 20 20"><path d="M10 4v8.5M4 13.5h12"/><circle cx="10" cy="3.5" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-regroup" viewBox="0 0 20 20"><rect x="2.5" y="6.5" width="15" height="7" rx="1"/><path d="M10 3.5v13" stroke-dasharray="1.6 2"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 20 20"><path d="M4 16l1-4 8.5-8.5a1.4 1.4 0 0 1 2 0l1 1a1.4 1.4 0 0 1 0 2L8 15l-4 1z"/><path d="M12 5l3 3"/></symbol>
+  <symbol id="i-sweep" viewBox="0 0 20 20"><path d="M4 16.5L15.5 5M4 16.5L17 9.5M4 16.5L11.5 3.5"/></symbol>
+  <symbol id="i-sheet" viewBox="0 0 20 20"><rect x="3" y="4.5" width="4" height="4" rx=".5"/><rect x="8" y="4.5" width="4" height="4" rx=".5"/><rect x="13" y="4.5" width="4" height="4" rx=".5"/><rect x="3" y="11.5" width="4" height="4" rx=".5"/><rect x="8" y="11.5" width="4" height="4" rx=".5"/><rect x="13" y="11.5" width="4" height="4" rx=".5"/></symbol>
+  <symbol id="i-drawer" viewBox="0 0 20 20"><rect x="3" y="8" width="14" height="8.5" rx="1"/><path d="M8 12.5h4M4 8l1.5-3.5h9L16 8"/></symbol>
+  <symbol id="i-dial" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><path d="M10 10l3.5-3.5"/><circle cx="10" cy="10" r="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-lamp" viewBox="0 0 20 20"><path d="M6.5 3.5h7l2.5 6.5H4z"/><path d="M10 10v6.5M7 16.5h6"/></symbol>
+  <symbol id="i-used" viewBox="0 0 20 20"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></symbol>
+  <symbol id="i-not" viewBox="0 0 20 20"><path d="M6 6l8 8M14 6l-8 8"/></symbol>
+  <symbol id="i-back" viewBox="0 0 20 20"><path d="M12 4.5L6.5 10l5.5 5.5"/></symbol>
+  <symbol id="i-local" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="9.5" rx="1"/><path d="M7 16.5h6"/></symbol>
+</svg>
+
+<div class="page">
+  <header class="top">
+    <h1 class="wordmark">Lightwell<small>visual system specimen, step 7</small></h1>
+    <nav class="toc">
+      <a href="#palette">palette</a><a href="#type">type</a><a href="#table">table</a><a href="#loupe">loupe</a><a href="#sheet">sheet</a><a href="#states">states</a><a href="#icons">icons</a>
+      <button class="quiet" id="theme" type="button" aria-pressed="false"><svg class="ic"><use href="#i-lamp"/></svg><span id="theme-label">darkroom</span></button>
+    </nav>
+  </header>
+
+  <section id="palette">
+    <h2>Palette <span class="sub">paper, ink, one live mark</span></h2>
+    <p class="lede">Light is noon on a studio table: rose-tinged bone paper under frosted glass. Dark is the same room with the lamps off. One slate blue marks the one thing alive right now (the stamp rule, the sweep beam, the selected edge); links and focus borrow its hue, and the dial pointers stay ink. Pencil is the owner's hand. The dark red is the only failure colour. Nothing else carries meaning, so nothing else needs colour.</p>
+    <div class="swatches">
+      <div class="sw"><div class="chip" style="background:var(--paper)"></div><div class="txt"><b>paper</b><span>F1E6DF / 231F1C</span><span>app ground</span></div></div>
+      <div class="sw"><div class="chip" style="background:var(--glass)"></div><div class="txt"><b>glass</b><span>F8F0EB / 2A2521</span><span>the lit table, panels</span></div></div>
+      <div class="sw"><div class="chip" style="background:var(--ledge)"></div><div class="txt"><b>ledge</b><span>E8DAD2 / 1C1917</span><span>drawer, recessed bands</span></div></div>
+      <div class="sw"><div class="chip" style="background:var(--rule)"></div><div class="txt"><b>rule</b><span>DBCDC4 / 3B342E</span><span>hairlines</span></div></div>
+      <div class="sw"><div class="chip" style="background:var(--ink)"></div><div class="txt"><b>ink</b><span>2C2624 / EDE4D6</span><span>primary text, dial pointers</span></div></div>
+      <div class="sw"><div class="chip" style="background:var(--ink-2)"></div><div class="txt"><b>ink 2</b><span>5F5450 / B9AE9F</span><span>secondary text</span></div></div>
+      <div class="sw"><div class="chip" style="background:var(--ink-3)"></div><div class="txt"><b>ink 3</b><span>695D59 / 9E9384</span><span>labels, meta</span></div></div>
+      <div class="sw"><div class="chip" style="background:var(--latent)"></div><div class="txt"><b>latent</b><span>D1C5BD / 4A423B</span><span>undeveloped frame</span></div></div>
+      <div class="sw"><div class="chip" style="background:var(--latent-ink)"></div><div class="txt"><b>latent ink</b><span>574C47 / C2B7A8</span><span>lettering on latent</span></div></div>
+      <div class="sw"><div class="chip" style="background:var(--live)"></div><div class="txt"><b>live</b><span>3B5675 / 8FAAC9</span><span>the one live mark, links, focus</span></div></div>
+      <div class="sw"><div class="chip" style="background:var(--pencil)"></div><div class="txt"><b>pencil</b><span>4A5A6A / A9B6C2</span><span>owner's notes</span></div></div>
+      <div class="sw"><div class="chip" style="background:var(--failed)"></div><div class="txt"><b>failed</b><span>8A3B2F / D08673</span><span>not kept, retrying</span></div></div>
+      <div class="sw"><div class="chip" style="background:var(--select)"></div><div class="txt"><b>select</b><span>CFDBE8 / 2E3D4D</span><span>text selection</span></div></div>
+    </div>
+    <div class="pairs">
+      <div class="pair" style="background:var(--paper);color:var(--ink)"><span>ink on paper</span><span class="meta">12.2 / 13.0</span></div>
+      <div class="pair" style="background:var(--glass);color:var(--ink-2)"><span>ink 2 on glass</span><span class="meta">6.5 / 6.9</span></div>
+      <div class="pair" style="background:var(--paper);color:var(--ink-3)"><span>ink 3 on paper</span><span class="meta">5.2 / 5.4</span></div>
+      <div class="pair" style="background:var(--glass);color:var(--ink-3)"><span>ink 3 on glass</span><span class="meta">5.6 / 5.0</span></div>
+      <div class="pair" style="background:var(--glass);color:var(--live)"><span>live on glass</span><span class="meta">6.7 / 6.3</span></div>
+      <div class="pair" style="background:var(--paper);color:var(--pencil)"><span>pencil on paper</span><span class="meta">5.8 / 7.9</span></div>
+      <div class="pair" style="background:var(--glass);color:var(--failed)"><span>failed on glass</span><span class="meta">6.8 / 5.3</span></div>
+      <div class="pair" style="background:var(--latent);color:var(--latent-ink)"><span>latent ink on latent</span><span class="meta">4.9 / 5.0</span></div>
+    </div>
+  </section>
+
+  <section id="type">
+    <h2>Type <span class="sub">Newsreader for the voice, Commissioner for the chrome</span></h2>
+    <p class="lede">Two families, one job each. Newsreader is anything a person would say or write: ledge names, notes in pencil, the stamp's task line, empty states. Commissioner is anything the machine says: labels, paths, hex, metadata. Optical size is automatic, so the serif is sturdy at 17px and fine at 40px.</p>
+    <div class="type-row"><span class="meta">display 40/44, 300</span><div class="t-display">Nothing on the glass yet.</div></div>
+    <div class="type-row"><span class="meta">title 26/32, 400</span><div class="t-title">build the landing page for the sample flip engine</div></div>
+    <div class="type-row"><span class="meta">ledge 19/26, 400</span><div class="t-ledge">dusk and grain &nbsp; <span style="color:var(--ink-3)">type that carries a page</span></div></div>
+    <div class="type-row"><span class="meta">note 17/26, italic</span><div class="t-note">that dusk light, keep for the game menu</div></div>
+    <div class="type-row"><span class="meta">body 15/23, 400</span><div class="t-body">Frames are files in a folder. The chemistry runs on this Mac and is rebuilt from the files whenever you ask. Search reaches everything, pinned ledges stay where you left them, and the drawer never fills.</div></div>
+    <div class="type-row"><span class="meta">label 13/18, 500</span><div class="t-label">saved while playing The Little Fox &nbsp;&nbsp; grainy &middot; warm &nbsp;&nbsp; pin &nbsp; rename &nbsp; regroup &nbsp; unpin</div></div>
+    <div class="type-row"><span class="meta">meta 12/16, 400</span><div class="t-meta">~/Taste/frames/2026-09-12-little-fox-menu.md &nbsp;&nbsp; 2a1f2e &nbsp; 7a4b5c &nbsp; d9a066 &nbsp; f2d9b8 &nbsp; 4b3a5e</div></div>
+    <div class="type-row"><span class="meta">stamp 12/16, 500, +0.01em</span><div class="t-stamp">Lightwell: 5 references, run `taste why`</div></div>
+  </section>
+
+  <section id="table">
+    <h2>The table <span class="sub">home screen</span></h2>
+    <p class="lede">One developed frame with the owner's line, then ledges. Fresh is the only ledge that changes by itself and it carries no number. Latent frames are matte grey with the source domain lettered small. Hover a ledge to read its fixer note.</p>
+    <div class="screen" aria-label="mock of the Lightwell table screen">
+      <div class="bar">
+        <span class="brand">Lightwell</span>
+        <div class="search"><svg class="ic"><use href="#i-loupe"/></svg><i>search over the glass</i></div>
+        <div class="dials">
+          <span class="dial"><span class="d" style="--angle:-30deg"></span>warm</span>
+          <span class="dial"><span class="d" style="--angle:-120deg"></span>dusk</span>
+        </div>
+      </div>
+
+      <div class="shelf">
+        <div class="frame big p-fox" style="--ar:16/10" role="img" aria-label="developed frame, fox menu"></div>
+        <div class="words">
+          <span class="label">from the shelf</span>
+          <span class="note">that dusk light, keep for the game menu</span>
+          <span class="meta">saved while playing The Little Fox &middot; 12 Sep</span>
+          <span class="pal"><i style="background:#2a1f2e"></i><i style="background:#7a4b5c"></i><i style="background:#d9a066"></i><i style="background:#f2d9b8"></i><i style="background:#4b3a5e"></i></span>
+          <span class="meta" style="margin-top:6px">grainy &middot; warm</span>
+        </div>
+      </div>
+
+      <div class="ledge">
+        <div class="ledge-head"><h3>fresh</h3><div class="fixer"><span>developed since Tuesday</span></div></div>
+        <div class="ledge-row">
+          <div class="frame latent demo" style="--ar:3/4" tabindex="0" role="button" aria-label="developing, press Enter to develop it (demo)"><span class="dom" aria-hidden="true">are.na</span></div>
+          <div class="frame p-sea" style="--ar:4/3"></div>
+          <div class="frame developing p-moss" style="--ar:1/1"></div>
+          <div class="frame p-rose" style="--ar:9/16"></div>
+          <div class="frame latent demo" style="--ar:16/9" tabindex="0" role="button" aria-label="developing, press Enter to develop it (demo)"><span class="dom" aria-hidden="true">thelittlefox.game</span></div>
+        </div>
+      </div>
+
+      <div class="ledge">
+        <div class="ledge-head"><h3>dusk and grain</h3><div class="fixer"><span>soft light, polygon shapes, warm gradient</span><button class="link" type="button" aria-label="rename dusk and grain">rename</button><button class="link" type="button" aria-label="regroup dusk and grain">regroup</button><button class="link" type="button" aria-label="unpin dusk and grain">unpin</button></div></div>
+        <div class="ledge-row">
+          <div class="frame p-dusk" style="--ar:4/3"></div>
+          <div class="frame p-fox" style="--ar:3/2"></div>
+          <div class="frame p-ochre" style="--ar:1/1"></div>
+          <div class="frame p-slate" style="--ar:3/4"></div>
+        </div>
+      </div>
+
+      <div class="ledge">
+        <div class="ledge-head"><h3>type that carries a page</h3><div class="fixer"><span>one grotesque, imagery does the talking</span><button class="link" type="button" aria-label="rename type that carries a page">rename</button><button class="link" type="button" aria-label="regroup type that carries a page">regroup</button><button class="link" type="button" aria-label="unpin type that carries a page">unpin</button></div></div>
+        <div class="ledge-row">
+          <div class="frame p-quiet" style="--ar:3/2"></div>
+          <div class="frame p-cream" style="--ar:4/5"></div>
+          <div class="frame p-rose" style="--ar:1/1"></div>
+        </div>
+      </div>
+
+      <div class="deep">
+        <span class="handle"><svg class="ic"><use href="#i-drawer"/></svg>deep</span>
+        <span class="handle"><svg class="ic"><use href="#i-sheet"/></svg>sheets</span>
+      </div>
+    </div>
+
+    <p class="lede" style="margin-top:var(--sp-8)">The two second capture. A matte frame slides in, says kept, and leaves. It asks nothing.</p>
+    <div class="kept"><div class="frame latent" style="--ar:4/3"></div><span class="meta">kept &middot; fresh</span></div>
+  </section>
+
+  <section id="loupe">
+    <h2>Loupe <span class="sub">one frame</span></h2>
+    <div class="screen">
+      <div class="bar" style="margin-bottom:var(--sp-8)">
+        <button class="quiet" type="button"><svg class="ic"><use href="#i-back"/></svg>back to the table</button>
+        <span class="meta">kept 12 Sep</span>
+      </div>
+      <div class="loupe">
+        <div class="frame big p-dusk" style="--ar:4/3" role="img" aria-label="dusk frame, large"></div>
+        <div class="side">
+          <p class="note">that dusk light, keep for the game menu</p>
+          <p class="meta">saved while playing The Little Fox &middot; 12 Sep</p>
+          <div class="hexes">
+            <span><i style="background:#2a1f2e"></i>2a1f2e</span><span><i style="background:#7a4b5c"></i>7a4b5c</span><span><i style="background:#d9a066"></i>d9a066</span><span><i style="background:#f2d9b8"></i>f2d9b8</span><span><i style="background:#4b3a5e"></i>4b3a5e</span>
+          </div>
+          <p class="label" style="color:var(--ink-2)">grainy &middot; warm</p>
+          <div>
+            <p class="meta" style="margin:0 0 var(--sp-2)">in groups &middot; dusk and grain &middot; game menus</p>
+            <div class="tags"><span class="tag">dusk</span><span class="tag">grain</span><span class="tag">polygon</span><span class="tag">menu</span><span class="tag">warm</span></div>
+          </div>
+          <p class="meta">why here: polygon shapes, warm gradient, soft light</p>
+          <div class="kv">
+            <b>source</b><span>thelittlefox.game/menu &middot; pointer kept</span>
+            <b>file</b><span class="path">~/Taste/frames/2026-09-12-little-fox-menu.md</span>
+            <b>chemistry</b><span><svg class="ic" style="width:16px;height:16px;vertical-align:-3px"><use href="#i-local"/></svg> processed on this Mac</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="sheet">
+    <h2>Contact sheet <span class="sub">what the model was given</span></h2>
+    <p class="lede">One object in two places: the first lines of the model's context, and this ledge. The stamp is the proof the library was consulted. The live-mark rule on top is the only decoration on the page.</p>
+    <div class="screen">
+      <div class="sheet">
+        <div class="stampline"><span class="stamp">Lightwell: 5 references, run `taste why`</span><span class="stamp">claude code &middot; 1 Oct</span></div>
+        <p class="task">build the landing page for the sample flip engine</p>
+
+        <div class="row">
+          <div class="frame p-fox" style="--ar:4/3"></div>
+          <div>
+            <div class="t"><b>Little Fox menu</b> &middot; screenshot &middot; grainy, warm</div>
+            <div class="why">dusk gradient and soft polygons match "warm, calm"</div>
+            <div class="meta path">~/Taste/frames/2026-09-12-little-fox-menu.md</div>
+          </div>
+          <div class="acts"><button class="quiet" type="button"><svg class="ic"><use href="#i-used"/></svg>used</button><button class="quiet" type="button"><svg class="ic"><use href="#i-not"/></svg>not this</button></div>
+        </div>
+        <div class="row">
+          <div class="frame p-rose" style="--ar:4/3"></div>
+          <div>
+            <div class="t"><b>PANTONE Studio card</b> &middot; web &middot; dusty, heavy sans</div>
+            <div class="why">single large image card, muted rose ground</div>
+            <div class="meta path">~/Taste/frames/2026-08-30-pantone-studio.md</div>
+          </div>
+          <div class="acts"><button class="quiet" type="button"><svg class="ic"><use href="#i-used"/></svg>used</button><button class="quiet" type="button"><svg class="ic"><use href="#i-not"/></svg>not this</button></div>
+        </div>
+        <div class="row">
+          <div class="frame p-quiet" style="--ar:4/3"></div>
+          <div>
+            <div class="t"><b>Cosmos wordmark</b> &middot; web &middot; quiet, white</div>
+            <div class="why">one bold grotesque, imagery does the talking</div>
+            <div class="meta path">~/Taste/frames/2026-08-02-cosmos.md</div>
+          </div>
+          <div class="acts"><button class="quiet" type="button"><svg class="ic"><use href="#i-used"/></svg>used</button><button class="quiet" type="button"><svg class="ic"><use href="#i-not"/></svg>not this</button></div>
+        </div>
+        <p class="meta" style="padding:var(--sp-3) 0 0">two more frames</p>
+
+        <div class="patch">
+          <b>palette</b><span class="pal" style="margin:0"><i style="background:#2a1f2e"></i><i style="background:#7a4b5c"></i><i style="background:#d9a066"></i><i style="background:#f2d9b8"></i><i style="background:#b8697a"></i><i style="background:#f3efe7"></i></span>
+          <b>type</b><span>one grotesque, no slop fonts</span>
+          <b>mood</b><span>dusk, grain, quiet</span>
+          <b>avoid</b><span>saturated purple gradient</span>
+        </div>
+        <p class="earlier">earlier sheets &nbsp; 28 Sep cursor &middot; "settings screen" &nbsp;&nbsp; 21 Sep claude code &middot; "poster for the beat tape"</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="states">
+    <h2>Frame states <span class="sub">a finish, not a badge</span></h2>
+    <p class="lede">State is read from the print itself. No label, no spinner, no dot. The only state that gets words is failure, and it stays until the daemon succeeds.</p>
+    <div class="states">
+      <div class="state"><div class="frame latent" style="--ar:4/3"><span class="dom" aria-hidden="true">are.na</span></div><b>latent</b><span>written, not yet enriched. Matte grey, heavier grain, source domain lettered small.</span></div>
+      <div class="state"><div class="frame developing p-dusk" style="--ar:4/3"></div><b>developing</b><span>enriching. Image at a quarter saturation, 85% opacity.</span></div>
+      <div class="state"><div class="frame p-dusk" style="--ar:4/3"></div><b>fixed</b><span>enriched. Full colour, contact shadow only.</span></div>
+      <div class="state"><div class="frame failed p-dusk" style="--ar:4/3"></div><b class="fail">not kept, retrying</b><span>dark print, 2px failed rule at the foot.</span></div>
+      <div class="state"><div class="frame sel p-dusk" style="--ar:4/3"></div><b>selected</b><span>2px live-mark inset with a 1px glass gap.</span></div>
+    </div>
+
+    <div class="empty">
+      <p class="t-title">Nothing on the glass yet.</p>
+      <p class="note" style="margin:0">The next thing I like, I keep, and it waits for me here.</p>
+      <span class="meta">empty state, written in the owner's voice</span>
+    </div>
+  </section>
+
+  <section id="icons">
+    <h2>Icons <span class="sub">hairline set, 20px canvas, 1.25px stroke, round caps</span></h2>
+    <p class="lede">Fourteen marks drawn in the system's own line, the weight of a pencil on paper. No fills except a 1px dot. Corner radius 1px. Live area 18px.</p>
+    <div class="icons">
+      <div class="icon"><svg class="ic"><use href="#i-clip"/></svg><span>clip</span></div>
+      <div class="icon"><svg class="ic"><use href="#i-loupe"/></svg><span>loupe, search</span></div>
+      <div class="icon"><svg class="ic"><use href="#i-pin"/></svg><span>pin to the table</span></div>
+      <div class="icon"><svg class="ic"><use href="#i-regroup"/></svg><span>regroup</span></div>
+      <div class="icon"><svg class="ic"><use href="#i-pencil"/></svg><span>note</span></div>
+      <div class="icon"><svg class="ic"><use href="#i-sweep"/></svg><span>sweep</span></div>
+      <div class="icon"><svg class="ic"><use href="#i-sheet"/></svg><span>sheets</span></div>
+      <div class="icon"><svg class="ic"><use href="#i-drawer"/></svg><span>deep</span></div>
+      <div class="icon"><svg class="ic"><use href="#i-dial"/></svg><span>dial</span></div>
+      <div class="icon"><svg class="ic"><use href="#i-lamp"/></svg><span>darkroom</span></div>
+      <div class="icon"><svg class="ic"><use href="#i-used"/></svg><span>used</span></div>
+      <div class="icon"><svg class="ic"><use href="#i-not"/></svg><span>not this</span></div>
+      <div class="icon"><svg class="ic"><use href="#i-back"/></svg><span>back</span></div>
+      <div class="icon"><svg class="ic"><use href="#i-local"/></svg><span>on this Mac</span></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var root = document.documentElement, btn = document.getElementById('theme'), lbl = document.getElementById('theme-label');
+  var mq = window.matchMedia('(prefers-color-scheme: dark)');
+  function current() { return root.getAttribute('data-theme') || (mq.matches ? 'dark' : 'light'); }
+  function paint() { var dark = current() === 'dark'; lbl.textContent = dark ? 'noon' : 'darkroom'; btn.setAttribute('aria-pressed', String(dark)); }
+  try { var saved = localStorage.getItem('lightwell-theme'); if (saved) root.setAttribute('data-theme', saved); } catch (e) {}
+  btn.addEventListener('click', function () {
+    var next = current() === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('lightwell-theme', next); } catch (e) {}
+    paint();
+  });
+  mq.addEventListener && mq.addEventListener('change', paint);
+  paint();
+  var prints = ['p-sea', 'p-ochre', 'p-moss', 'p-slate', 'p-cream'];
+  document.querySelectorAll('.frame.demo').forEach(function (f, i) {
+    function develop() { if (!f.classList.contains('latent')) return; f.classList.remove('latent'); var d = f.querySelector('.dom'); if (d) d.remove(); f.setAttribute('aria-label', 'developed (demo)'); f.classList.add('developing', prints[i % prints.length]); setTimeout(function () { f.classList.remove('developing'); }, 60); }
+    f.addEventListener('click', develop);
+    f.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); develop(); } });
+  });
+})();
+</script>
+</body>
+</html>

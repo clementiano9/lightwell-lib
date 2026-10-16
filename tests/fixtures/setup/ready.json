@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "home": "/Users/test",
+  "app": {
+    "screen_recording": "granted",
+    "login_item": "enabled"
+  },
+  "dry_runs": {
+    "claude": {
+      "files": [
+        {
+          "path": "/Users/test/.claude/settings.json",
+          "diff": "--- /dev/null\n+++ /Users/test/.claude/settings.json\n@@ -0,0 +1,2 @@\n+{\n+  \"hooks\": {}\n"
+        }
+      ]
+    },
+    "codex": {
+      "files": [
+        {
+          "path": "/Users/test/.codex/hooks.json",
+          "diff": "--- /dev/null\n+++ /Users/test/.codex/hooks.json\n@@ -0,0 +1,2 @@\n+{\n+  \"hooks\": {}\n"
+        }
+      ]
+    }
+  },
+  "rows": [
+    {
+      "id": "screen_recording",
+      "state": "unknown_from_cli",
+      "label": "Screen Recording",
+      "detail": "Lightwell only saves the region you drag. The app checks whether access is granted.",
+      "action": {
+        "kind": "app",
+        "label": "Request access",
+        "target": "request_screen_recording"
+      },
+      "blocked_24h": 0
+    },
+    {
+      "id": "background_item",
+      "state": "unknown_from_cli",
+      "label": "Open at login",
+      "detail": "The app checks whether Lightwell opens when you log in.",
+      "action": {
+        "kind": "app",
+        "label": "Open at login",
+        "target": "login_item"
+      }
+    },
+    {
+      "id": "phone_inbox",
+      "state": "ok",
+      "label": "Phone inbox",
+      "detail": "Watching the Lightwell Inbox folder.",
+      "folders": [
+        {
+          "path": "/Users/test/Library/Mobile Documents/com~apple~CloudDocs/Lightwell Inbox",
+          "source": "default",
+          "status": "ok",
+          "waiting": 0,
+          "detail": ""
+        },
+        {
+          "path": "/Users/test/Library/Mobile Documents/iCloud~is~workflow~my~workflows/Documents/Lightwell Inbox",
+          "source": "default",
+          "status": "missing",
+          "waiting": null,
+          "detail": ""
+        }
+      ],
+      "shortcut_url": "https://www.icloud.com/shortcuts/abc123",
+      "received": true
+    },
+    {
+      "id": "chrome_host",
+      "state": "ok",
+      "label": "Chrome",
+      "detail": "The Chrome host is installed."
+    },
+    {
+      "id": "chrome_seen",
+      "state": "ok",
+      "label": "Chrome extension",
+      "detail": "Keeps arrive from Chrome.",
+      "extension_dir": "/Users/test/lightwell/extension",
+      "extensions_url": "chrome://extensions"
+    },
+    {
+      "id": "speech",
+      "state": "ok",
+      "label": "Voice notes",
+      "detail": "Voice notes are transcribed on this Mac.",
+      "locale": "en-US"
+    },
+    {
+      "id": "shim",
+      "state": "ok",
+      "label": "taste command",
+      "detail": "The taste command is installed.",
+      "path": "/Users/test/.local/bin/taste",
+      "target": "/Applications/Lightwell.app/Contents/MacOS/taste",
+      "on_path": true,
+      "hint": null
+    },
+    {
+      "id": "claude",
+      "state": "ok",
+      "label": "Claude Code",
+      "detail": "Connected (Claude Code 2.1.100).",
+      "detected": true,
+      "path": "/usr/local/bin/claude",
+      "version": "1.0.0",
+      "installed": true,
+      "verified": true,
+      "hooks_supported": true,
+      "integration": "installed"
+    },
+    {
+      "id": "codex",
+      "state": "ok",
+      "label": "Codex",
+      "detail": "Connected (Codex 0.120.0).",
+      "detected": true,
+      "path": "/usr/local/bin/codex",
+      "version": "0.120.0",
+      "installed": true,
+      "verified": true,
+      "hooks_supported": true,
+      "integration": "installed"
+    },
+    {
+      "id": "gemini",
+      "state": "ok",
+      "label": "Gemini CLI",
+      "detail": "Connected (Gemini CLI 1.0.0).",
+      "detected": true,
+      "path": "/usr/local/bin/gemini",
+      "version": "1.0.0",
+      "installed": true,
+      "verified": true,
+      "hooks_supported": true,
+      "integration": "installed"
+    },
+    {
+      "id": "cursor",
+      "state": "ok",
+      "label": "Cursor",
+      "detail": "Connected (Cursor 1.0.0).",
+      "detected": true,
+      "path": "/usr/local/bin/cursor",
+      "version": "1.0.0",
+      "installed": true,
+      "verified": true,
+      "hooks_supported": true,
+      "integration": "installed"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "Lightwell",
+  "version": "0.1.0",
+  "description": "Keep a page, selection, image, link or video in your Lightwell library on this Mac.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArRhPDXO1eZgU3Yqj71Y3bWtJ/IozxRHTEDSqhgdGIsmKsKwtI17kc1WoJoWwqdSW+hYzTEBxsPm1iAw3jfo7hk9fVOVlREi3Tdg61kNoJYVp1TPXf+OGAf7XYto/5irgMpCiXNX8cdj7SMx1CY5MKVtfIubu/yqN+GPSJpSnHNxRxdN1HYQhIr1XlZpl2U1yhV73A2sXkCkVOvoHTrlUWq+JNom0kwsHAeR0dQZYssFgCFYXJ1oAAU+b90zZ57DiA7RKDB0ody6Rm7kbeiD7pw1ltaAwcylryXrcuD+2NLJinpBRZdzj1ckojwPpoEAjyuDfbpM3UYBQ951Ci+3nRQIDAQAB",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "activeTab",
+    "contextMenus",
+    "nativeMessaging",
+    "scripting"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Keep in Lightwell",
+    "default_icon": {
+      "16": "icons/base-16.png",
+      "32": "icons/base-32.png",
+      "48": "icons/base-48.png",
+      "128": "icons/base-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/base-16.png",
+    "32": "icons/base-32.png",
+    "48": "icons/base-48.png",
+    "128": "icons/base-128.png"
+  },
+  "commands": {
+    "keep-page": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+L",
+        "mac": "Ctrl+Shift+L"
+      },
+      "description": "Keep this page in Lightwell"
+    }
+  }
+}

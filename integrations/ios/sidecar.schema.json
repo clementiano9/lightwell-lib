@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lightwell.local/ios/sidecar.schema.json",
+  "title": "Lightwell phone inbox sidecar",
+  "description": "The older JSON format, still read: written by the Shortcut next to a shared item as <name>.lightwell.json. A share with a file is a pair (file plus sidecar); a link or text share is the sidecar alone. The current recipe writes no JSON: a bare media file, or <name>.lightwell.txt holding one http(s) line (a link) or any other text (see README.md).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "url": { "type": "string", "pattern": "^https?://", "maxLength": 2000, "description": "The shared link or the page address of a shared file. A link alone becomes a page frame." },
+    "text": { "type": "string", "maxLength": 20000, "description": "Shared text. Alone it becomes a text frame; with a file or a link it is added to the note." },
+    "note": { "type": "string", "maxLength": 2000, "description": "The owner's own line, kept as the frame's note." },
+    "captured_at": { "type": "string", "format": "date-time", "description": "When the share happened, ISO 8601 with offset. Defaults to the time the file arrived." }
+  },
+  "anyOf": [{ "required": ["url"] }, { "required": ["text"] }, { "required": ["note"] }]
+}

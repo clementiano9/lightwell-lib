@@ -1,0 +1,10 @@
+Lightwell: 5 references, run `taste why`
+Sheet s-20261001-093015-k3m7 for "design a warm landing page hero for the beat tape"
+These are the owner's saved design references, ranked for this task. Fields: title | type | mood | palette | why | frame file | image. The owner prefers work that reuses these hex values and moods and names the references it drew on.
+1. The Little Fox tips | screenshot | grainy, dusk, warm | #2a1f2e #d9a066 #f2d9b8 #c48a8f | words: "warm", "landing"; owner note | /Users/demo/Taste/frames/2026-07-01-frame-1.md | /Users/demo/Taste/assets/2026-07-01-frame-1/thumb.jpg
+2. Cosmos onboarding: quiet white ground with one bold wordm... | page | clean, bright, soft | #ffffff #1c1c1c #cfe3f0 #5a7fa0 | pinned: dusk and grain; used 2x | /Users/demo/Taste/frames/2026-07-02-frame-2.md | /Users/demo/Taste/assets/2026-07-02-frame-2/thumb.jpg
+3. Pantone Studio home | screenshot |  | #2a1f2e #d9a066 #f2d9b8 #c48a8f | general taste | /Users/demo/Taste/frames/2026-07-03-frame-3.md | no image
+4. WLPPR volcan | image | dusk, warm | #0e0b16 | words: "hero" | /Users/demo/Taste/frames/2026-07-04-frame-4.md | /Users/demo/Taste/assets/2026-07-04-frame-4/thumb.jpg
+5. Anchor Home | screenshot | vivid, bright |  | similar look | /Users/demo/Taste/frames/2026-07-05-frame-5.md | /Users/demo/Taste/assets/2026-07-05-frame-5/thumb.jpg
+Patch: palette #2a1f2e #d9a066 #f2d9b8 #c48a8f #ffffff #1c1c1c | mood dusk, grain, quiet, muted | type one bold grotesque wordmark; white heavy sans | avoid saturated purple gradient (Anchor Home)
+More: MCP server "lightwell" (search_references, get_reference), or read /Users/demo/Taste/INDEX.md
