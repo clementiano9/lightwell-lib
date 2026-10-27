@@ -245,6 +245,12 @@ describe("daemon re-merge keeps owner values", () => {
     expect(mergeDaemonPatch({ ...owned, cloud: "on" }, { cloud: "sent" }).cloud).toBe("sent");
   });
 
+  test("the daemon can revert its own sent back to on, but never off straight to on", () => {
+    expect(mergeDaemonPatch({ ...owned, cloud: "sent" }, { cloud: "on" }).cloud).toBe("on");
+    expect(mergeDaemonPatch({ ...owned, cloud: "off" }, { cloud: "on" }).cloud).toBe("off");
+    expect(mergeDaemonPatch({ ...owned, cloud: "returned" }, { cloud: "on" }).cloud).toBe("returned");
+  });
+
   test("applyDaemonPatch re-reads the file, so an edit made after the enrichment started is kept", async () => {
     const { uid, file } = await addRose();
     await taste(sb, ["note", uid, "first note"]);

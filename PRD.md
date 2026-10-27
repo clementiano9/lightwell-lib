@@ -142,7 +142,7 @@ Rules. (1) Ingest is a file write by whichever process receives the capture, thr
 
 Other overrides (tests and tooling): `TASTE_PORT`, `TASTE_BIN`, `TASTE_VISION` (helper path), `TASTE_YTDLP`, `TASTE_NET=deny`, `TASTE_PHONE_INBOX`, `TASTE_DAEMON_LABEL`, `TASTE_DEFAULTS_DOMAIN`, `TASTE_DEBUG`, and `TASTE_TEST_*` fault injectors (never read in release paths except to fail).
 
-Invariant: state and cache are never inside the library (DR-11; a database copied mid-transaction by sync can corrupt, stream 5). `config.json` defaults: `{"library":"~/Taste","port":47821,"hotkeys":{"region":"ctrl+cmd+k","clipboard":null},"phone_inbox":"~/Library/Mobile Documents/com~apple~CloudDocs/Lightwell Inbox","digest":{"max":5,"min_score":0.25,"store_task_head":true,"session_card":true},"cloud":{"enabled":false,"model":null},"sweep_weekday":0}`.
+Invariant: state and cache are never inside the library (DR-11; a database copied mid-transaction by sync can corrupt, stream 5). `config.json` defaults: `{"library":"~/Taste","port":47821,"hotkeys":{"region":"ctrl+cmd+k","clipboard":null},"phone_inbox":"~/Library/Mobile Documents/com~apple~CloudDocs/Lightwell Inbox","digest":{"max":5,"min_score":0.25,"store_task_head":true,"session_card":true},"cloud":{"enabled":false,"model":null,"provider":"cli"},"sweep_weekday":0}`.
 
 ### 5.4 Library layout
 
@@ -283,7 +283,7 @@ Each stage is idempotent, records its result in `enrich.stages`, and degrades to
 | 7 | transcript | `lightwell-vision transcribe` (audio, voice; on-device only) | `## Transcript` | 120 s |
 | 8 | tags | TypeScript (5.11) | `tags`, `tags_why` | |
 | 9 | summary | template: `<Type>; <mood> palette; text: '<first OCR line>'` | `summary` | |
-| 10 | cloud (only if `cloud: on` on the frame or a strip it is in, and `config.cloud.enabled`) | Anthropic Messages API, key from env `ANTHROPIC_API_KEY` or Keychain item `lightwell-anthropic` | up to 3 tag candidates, summary rewrite; `cloud: sent` then `returned` | 30 s |
+| 10 | cloud (only if `cloud: on` on the frame, and `config.cloud.enabled`) | `config.cloud.provider`: `cli` (default) shells out to `claude -p --model <config.cloud.model, default haiku>`, the owner's own Claude Code auth, nothing to configure; `api` calls the Anthropic Messages API directly, key from env `ANTHROPIC_API_KEY` or Keychain item `lightwell-anthropic` | up to 3 tag candidates, summary rewrite; `cloud: sent` then `returned`, or back to `on` on error or timeout | 30 s |
 | 11 | index | bun:sqlite upsert; INDEX.md debounced 2 s | | |
 
 Big-type rule: an OCR observation with box height >= 6% of image height and <= 3 words adds candidate `large type`; if it is the only such observation and has 1 word, add `wordmark`.
@@ -510,7 +510,7 @@ Tokens: `ux-steps/design-tokens.css` and `ux-steps/UX-DESIGN-SYSTEM.md` (Step 7)
 - Asset paths are resolved and prefix-checked; uploads go through `ingest()` only.
 - Native host accepts only the computed extension origin; MCP and hooks run as the owner over stdio.
 - Network: only URL frames fetch the saved page and its og:image; yt-dlp never downloads media by default (DR-14, WAN-317); all requests pass `src/net/fetch.ts`, which counts calls per stage and refuses everything when `TASTE_NET=deny`. With cloud off, local-file enrichment makes zero calls (P7).
-- Cloud tier: off globally and per frame; the API key stays in env or Keychain, never in files; frames show `cloud: sent` while away (DR-13, URD-18). The GDPR household position changes if this is on (stream 5); the setup page says so in one line.
+- Cloud tier: off globally and per frame; provider `api`'s key stays in env or Keychain, never in files; provider `cli` has no key at all, authenticating through the owner's own Claude Code install instead; frames show `cloud: sent` while away (DR-13, URD-18). The GDPR household position changes if this is on (stream 5); the setup page says so in one line.
 - Privacy in files: EXIF GPS never copied into frontmatter; thumbnails stripped of metadata; yt-dlp `info.json` stays in the cache (it may contain personal data, stream 5); `task_head` storage can be turned off.
 - Prompt-injection hygiene: sheets contain only generated fields and capped titles (5.13).
 - Installers back up every file they touch and are reversible.

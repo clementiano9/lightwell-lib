@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { configPath, type Paths } from "./paths.ts";
 
 export interface Config {
@@ -8,7 +9,7 @@ export interface Config {
   phone_inbox: string;
   phone: { shortcut_url: string | null };
   digest: { max: number; min_score: number; store_task_head: boolean; session_card: boolean };
-  cloud: { enabled: boolean; model: string | null };
+  cloud: { enabled: boolean; model: string | null; provider: "cli" | "api" };
   sweep_weekday: number;
 }
 
@@ -19,7 +20,7 @@ export const DEFAULT_CONFIG: Config = {
   phone_inbox: "~/Library/Mobile Documents/com~apple~CloudDocs/Lightwell Inbox",
   phone: { shortcut_url: null },
   digest: { max: 5, min_score: 0.25, store_task_head: true, session_card: true },
-  cloud: { enabled: false, model: null },
+  cloud: { enabled: false, model: null, provider: "cli" },
   sweep_weekday: 0,
 };
 
@@ -50,10 +51,16 @@ function clampDigestMax(c: Config): Config {
   return c;
 }
 
+// mergeKnown only checks that the type matches (string for string); a hand-edited value outside the two known providers falls back.
+function clampCloudProvider(c: Config): Config {
+  if (c.cloud.provider !== "cli" && c.cloud.provider !== "api") c.cloud.provider = DEFAULT_CONFIG.cloud.provider;
+  return c;
+}
+
 export function parseConfig(text: string): { config: Config; error: string | null } {
   try {
     const parsed: unknown = JSON.parse(text);
-    return { config: clampDigestMax(mergeKnown(DEFAULT_CONFIG, parsed)), error: null };
+    return { config: clampCloudProvider(clampDigestMax(mergeKnown(DEFAULT_CONFIG, parsed))), error: null };
   } catch (e) {
     return { config: structuredClone(DEFAULT_CONFIG), error: (e as Error).message };
   }
@@ -68,4 +75,20 @@ export function loadConfig(paths: Paths): { config: Config; exists: boolean; err
   }
   const { config, error } = parseConfig(text);
   return { config, exists: true, error };
+}
+
+// Owner edit from Settings only. Merges into the raw file (never written by this process otherwise) so a hand-edited
+// field outside the patch, or one this version does not know about, survives.
+export function saveConfig(paths: Paths, patch: { cloud?: Partial<Config["cloud"]> }): Config {
+  let raw: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(configPath(paths), "utf8"));
+    if (isObj(parsed)) raw = parsed;
+  } catch {
+    /* no file yet, or unreadable: start fresh rather than lose this write */
+  }
+  if (patch.cloud) raw.cloud = { ...(isObj(raw.cloud) ? raw.cloud : {}), ...patch.cloud };
+  mkdirSync(dirname(configPath(paths)), { recursive: true });
+  writeFileSync(configPath(paths), `${JSON.stringify(raw, null, 2)}\n`);
+  return clampCloudProvider(clampDigestMax(mergeKnown(DEFAULT_CONFIG, raw)));
 }

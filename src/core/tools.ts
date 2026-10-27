@@ -26,6 +26,7 @@ const SPECS: ToolSpec[] = [
   { name: "yt-dlp", override: "TASTE_YTDLP", versionArgs: ["--version"], note: "video page metadata and captions" },
   { name: "lightwell-vision", override: "TASTE_VISION", versionArgs: ["version"], note: "text seen in images, labels, look-alike search, voice notes" },
   { name: "ditto", note: "export and import of zip archives" },
+  { name: "claude", override: "TASTE_CLAUDE_BIN", versionArgs: ["--version"], note: "cloud tag and summary enrichment (stage 10, provider: cli)" },
 ];
 
 // Where a tool lives: explicit override, then next to this binary, then PATH.

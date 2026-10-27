@@ -14,6 +14,7 @@ import { renderIndex } from "./index-md.ts";
 import { listFrameFiles } from "./library.ts";
 import { readEvents } from "../events.ts";
 import { configPath, dbPath as cachePath, expandTilde, framesDir, isInside, tokenPath, type Paths } from "./paths.ts";
+import { anthropicApiKey } from "./secrets.ts";
 import { formatIssues, validateFrame, type Issue } from "./schema.ts";
 import { probeTools, type ToolInfo } from "./tools.ts";
 
@@ -159,16 +160,21 @@ export async function runDoctor(paths: Paths, opts: { fix?: boolean; home?: stri
     code = EXIT.error;
   }
 
+  const cfg = loadConfig(paths);
+  if (cfg.error) warnings.push(`config.json is not valid JSON (${cfg.error}); defaults are in use`);
+
+  const wantsClaude = cfg.config.cloud.enabled && cfg.config.cloud.provider === "cli";
   const tools = await probeTools();
-  for (const t of tools) if (t.status === "missing") warnings.push(`${t.name} not found: ${t.note}`);
+  for (const t of tools) {
+    if (t.status !== "missing") continue;
+    if (t.name === "claude" && !wantsClaude) continue; // only relevant once the owner turns the cloud stage on
+    warnings.push(`${t.name} not found: ${t.note}`);
+  }
   const fts5 = hasFts5();
   if (!fts5) {
     errors.push("SQLite FTS5 is unavailable, search cannot work");
     code = EXIT.toolMissing;
   }
-
-  const cfg = loadConfig(paths);
-  if (cfg.error) warnings.push(`config.json is not valid JSON (${cfg.error}); defaults are in use`);
 
   const phoneFolders = resolvePhoneInboxes(paths, process.env, cfg.config, opts.home).map(probePhoneInbox);
   const phone = phoneFolders[0]!;
@@ -280,7 +286,7 @@ export async function runDoctor(paths: Paths, opts: { fix?: boolean; home?: stri
     app_dir: await appDir(),
     local_bin: localBin,
     shim,
-    config: { exists: cfg.exists, valid: cfg.error === null, path: configPath(paths) },
+    config: { exists: cfg.exists, valid: cfg.error === null, path: configPath(paths), cloud: { ...cfg.config.cloud, has_key: (await anthropicApiKey(process.env)) !== null } },
     token: tokenInfo,
     library: { exists: libraryExists, frames: valid.length + invalid.length, valid: valid.length, invalid },
     cache,

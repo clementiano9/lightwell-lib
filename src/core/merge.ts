@@ -27,6 +27,9 @@ export function mergeDaemonPatch(current: FM, patch: FM): FM {
       case "cloud":
         if (value === "sent" || value === "returned") {
           if (current.cloud === "on" || current.cloud === "sent") out.cloud = value;
+        } else if (value === "on" && current.cloud === "sent") {
+          // The daemon aborting its own in-flight call after an error or a timeout, never an owner-only off -> on.
+          out.cloud = value;
         }
         break;
       case "tags": {

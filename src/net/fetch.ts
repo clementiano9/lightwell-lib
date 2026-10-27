@@ -84,3 +84,22 @@ export async function netGet(stage: string, url: string, opts: NetOptions = {}):
     clearTimeout(timer);
   }
 }
+
+// Same deny-gate and counting as netGet, for the one stage (cloud, provider: api) that sends a body instead of fetching one.
+export async function netPost(stage: string, url: string, body: string, opts: NetOptions & { headers: Record<string, string> }): Promise<NetResponse> {
+  if (netDenied(opts.env)) throw new NetDenied();
+  countCall(opts.counter, stage);
+  const timeoutMs = opts.timeoutMs ?? 30_000;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { method: "POST", signal: ctl.signal, headers: { "user-agent": USER_AGENT, ...opts.headers }, body });
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    return { status: res.status, url: res.url || url, contentType: res.headers.get("content-type") ?? "", bytes };
+  } catch (e) {
+    if (ctl.signal.aborted) throw new Error("timeout");
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}

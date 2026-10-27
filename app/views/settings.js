@@ -1,7 +1,7 @@
-import { post } from "../api.js";
+import { patch as apiPatch, post } from "../api.js";
 import { doctor } from "./doctor-cache.js";
 import { backControl } from "../components/back.js";
-import { announce, clear, copyText, h, icon, say } from "../dom.js";
+import { announce, clear, copyText, h, icon, quiet, say } from "../dom.js";
 import { showPath } from "../fmt.js";
 import { hashFor } from "../router.js";
 
@@ -41,10 +41,96 @@ function library(doc) {
   ];
 }
 
-function privacy() {
+const cloudSeg = (name, options, current, onpick) =>
+  h("div", { class: "seg", role: "radiogroup", "aria-label": name }, options.map(([value, label]) =>
+    h("label", { class: "seg-opt" }, [h("input", { type: "radio", name: `seg-${name}`, checked: current === value ? true : null, onchange: () => onpick(value) }), h("span", {}, label)]),
+  ));
+
+function cloudSetting(doc) {
+  const initial = doc.config?.cloud ?? { enabled: false, provider: "cli", has_key: false };
+  const state = { enabled: !!initial.enabled, provider: initial.provider === "api" ? "api" : "cli", has_key: !!initial.has_key };
+  const el = h("div", { class: "setting" });
+
+  async function patchCloud(fields) {
+    try {
+      return (await apiPatch("/api/config/cloud", fields)).cloud;
+    } catch (e) {
+      say(e.message, { assertive: true });
+      return null;
+    }
+  }
+
+  function render() {
+    clear(el);
+    const rows = [
+      h("p", { class: "setting-title" }, `Cloud model · ${state.enabled ? "on" : "off"}`),
+      h("p", { class: "meta" }, "Only for groups or clips I choose. It sends the thumbnail and its text, never the file, and a sent out mark shows while it is away."),
+      cloudSeg("cloud-on", [[false, "off"], [true, "on"]], state.enabled, async (value) => {
+        const cloud = await patchCloud({ enabled: value });
+        if (!cloud) return;
+        state.enabled = value;
+        say(value ? "Cloud model is on." : "Cloud model is off.");
+        render();
+      }),
+    ];
+    if (state.enabled) {
+      rows.push(
+        h("p", { class: "meta seg-gap" }, "Provider"),
+        cloudSeg("cloud-provider", [["cli", "this Mac's Claude Code"], ["api", "Anthropic API key"]], state.provider, async (value) => {
+          const cloud = await patchCloud({ provider: value });
+          if (!cloud) return;
+          state.provider = value;
+          say(value === "cli" ? "Using this Mac's Claude Code." : "Using the Anthropic API.");
+          render();
+        }),
+      );
+      if (state.provider === "cli") {
+        rows.push(h("p", { class: "meta" }, "No key to manage: it runs through the Claude Code already on this Mac."));
+      } else {
+        const input = h("input", {
+          type: "password",
+          class: "key-input",
+          placeholder: state.has_key ? "a key is saved; paste a new one to replace it" : "sk-ant-...",
+          "aria-label": "Anthropic API key",
+          autocomplete: "off",
+          spellcheck: "false",
+        });
+        rows.push(
+          h("p", { class: "meta" }, state.has_key ? "a key is saved in this Mac's Keychain, never in a file" : "needs a key, kept in this Mac's Keychain, never in a file"),
+          h("p", { class: "key-row" }, [
+            input,
+            quiet("save", async () => {
+              const key = input.value.trim();
+              if (!key) return;
+              const cloud = await patchCloud({ api_key: key });
+              if (!cloud) return;
+              state.has_key = cloud.has_key;
+              say("Key saved to the Keychain.");
+              render();
+            }),
+            state.has_key
+              ? quiet("remove", async () => {
+                  const cloud = await patchCloud({ api_key: "" });
+                  if (!cloud) return;
+                  state.has_key = cloud.has_key;
+                  say("Key removed.");
+                  render();
+                })
+              : null,
+          ]),
+        );
+      }
+    }
+    el.append(...rows);
+  }
+  render();
+  return el;
+}
+
+function privacy(doc) {
   return [
     block(h("p", { class: "voice-s" }, [h("span", { class: "local" }, [icon("local", "ic-s"), "on this Mac"]), "Everything is processed on this Mac. Nothing I keep leaves it unless I send it out myself."])),
-    block(h("p", { class: "setting-title" }, "Cloud model · off"), h("p", { class: "meta" }, "Only for groups or clips I choose. It sends the thumbnail and its text, never the file, and a sent out mark shows while it is away. This version has no cloud step, so nothing is sent.")),
+    cloudSetting(doc),
     block(h("p", { class: "setting-title" }, "Full media"), h("p", { class: "meta" }, "I keep the link, a thumbnail, captions and my notes. Full files only when I ask, one at a time, with the source's terms.")),
     block(h("p", { class: "setting-title" }, "What AI tools receive"), h("p", { class: "meta" }, ["A sheet of a few references (titles, hex, mood, why, paths) goes to the tool's model when it starts design work. The tool can open the files those paths point to. ", h("a", { href: "#/sheets" }, "see Sheets")])),
   ];
@@ -94,7 +180,16 @@ function checks(doc) {
   const tools = Object.entries(doc.tools ?? {}).filter(([k, v]) => k !== "lightwell-vision" && v.status !== "ok").map(([k]) => k);
   if (tools.length) out.push(line("tools", "look", `${tools.join(", ")} not found; frames still develop with what exists`));
   out.push(line("search", doc.fts5 ? "ok" : "look", doc.fts5 ? "full text search is available" : "full text search is unavailable"));
-  out.push(line("privacy", "ok", "processed on this Mac; no cloud model"));
+  const cloud = doc.config?.cloud;
+  out.push(
+    line(
+      "privacy",
+      cloud?.enabled ? "look" : "ok",
+      cloud?.enabled
+        ? `cloud enrichment is on (${cloud.provider}); frames marked cloud: on leave this Mac`
+        : "processed on this Mac; no cloud model",
+    ),
+  );
   for (const w of doc.warnings ?? []) out.push(line("note", "look", w));
   return h("ul", { class: "checks", role: "list", dataset: { doctor: "" } }, out);
 }

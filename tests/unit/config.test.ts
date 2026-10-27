@@ -1,6 +1,10 @@
 // @dr DR-22, DR-35
-import { describe, expect, test } from "bun:test";
-import { DEFAULT_CONFIG, parseConfig } from "../../src/core/config.ts";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DEFAULT_CONFIG, loadConfig, parseConfig, saveConfig } from "../../src/core/config.ts";
+import type { Paths } from "../../src/core/paths.ts";
 
 describe("config defaults", () => {
   test("match PRD 5.3 and every optional feature ships off", () => {
@@ -11,7 +15,7 @@ describe("config defaults", () => {
       phone_inbox: "~/Library/Mobile Documents/com~apple~CloudDocs/Lightwell Inbox",
       phone: { shortcut_url: null },
       digest: { max: 5, min_score: 0.25, store_task_head: true, session_card: true },
-      cloud: { enabled: false, model: null },
+      cloud: { enabled: false, model: null, provider: "cli" },
       sweep_weekday: 0,
     });
   });
@@ -22,7 +26,13 @@ describe("config defaults", () => {
     expect(config.port).toBe(5000);
     expect(config.digest).toEqual({ max: 6, min_score: 0.25, store_task_head: true, session_card: true });
     expect(config.cloud.enabled).toBe(true);
+    expect(config.cloud.provider).toBe("cli");
     expect(config.hotkeys.clipboard).toBeNull();
+  });
+
+  test("cloud.provider accepts cli or api and falls back to cli on anything else", () => {
+    expect(parseConfig(JSON.stringify({ cloud: { provider: "api" } })).config.cloud.provider).toBe("api");
+    expect(parseConfig(JSON.stringify({ cloud: { provider: "bedrock" } })).config.cloud.provider).toBe("cli");
   });
 
   test("phone.shortcut_url merges over its null default and a wrong type falls back", () => {
@@ -44,5 +54,44 @@ describe("config defaults", () => {
     const b = parseConfig("{nope");
     expect(b.error).not.toBeNull();
     expect(b.config).toEqual(DEFAULT_CONFIG);
+  });
+});
+
+describe("saveConfig", () => {
+  let dir: string;
+  let paths: Paths;
+  const read = () => JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "lw-config-"));
+    paths = { library: "", state: dir, cache: "", logs: "" };
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  test("writes a fresh file when none exists, with just the patched fields", () => {
+    const config = saveConfig(paths, { cloud: { enabled: true } });
+    expect(config.cloud).toEqual({ enabled: true, model: null, provider: "cli" });
+    expect(read()).toEqual({ cloud: { enabled: true } });
+  });
+
+  test("merges into an existing file, leaving unrelated keys and other cloud fields untouched", () => {
+    writeFileSync(join(dir, "config.json"), JSON.stringify({ sweep_weekday: 3, cloud: { enabled: true, provider: "api" } }));
+    const config = saveConfig(paths, { cloud: { provider: "cli" } });
+    expect(config.cloud).toEqual({ enabled: true, model: null, provider: "cli" });
+    expect(config.sweep_weekday).toBe(3);
+    expect(read()).toEqual({ sweep_weekday: 3, cloud: { enabled: true, provider: "cli" } });
+  });
+
+  test("an invalid provider written by hand still falls back to cli on load", () => {
+    writeFileSync(join(dir, "config.json"), JSON.stringify({ cloud: { provider: "bedrock" } }));
+    expect(saveConfig(paths, { cloud: { enabled: false } }).cloud.provider).toBe("cli");
+    expect(loadConfig(paths).config.cloud.provider).toBe("cli");
+  });
+
+  test("a corrupt existing file is replaced rather than merged into", () => {
+    writeFileSync(join(dir, "config.json"), "{not json");
+    const config = saveConfig(paths, { cloud: { enabled: true } });
+    expect(config.cloud.enabled).toBe(true);
+    expect(read()).toEqual({ cloud: { enabled: true } });
   });
 });

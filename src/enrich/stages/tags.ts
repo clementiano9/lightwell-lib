@@ -41,7 +41,7 @@ const LEAK = /as an ai|here are|i cannot|sure,/i;
 // Classifier labels that restate the kind of frame (a screenshot is labelled "screenshot") or are top-level scaffolding of the
 // taxonomy ("machine", "consumer electronics"). They say nothing about the look, so they are never offered as automatic tags.
 // An owner word that happens to match one still works through the vocabulary.
-const NOT_A_LOOK = new Set([
+export const NOT_A_LOOK = new Set([
   "screenshot", "image", "photo", "photograph", "picture", "video", "audio", "web page", "website",
   "document", "machine", "consumer electronics", "electronics", "structure", "material", "adult", "text", "font", "rectangle",
 ]);

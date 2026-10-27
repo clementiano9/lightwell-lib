@@ -11,6 +11,7 @@ export interface RunOptions {
   timeoutMs?: number;
   cwd?: string;
   env?: Record<string, string | undefined>;
+  stdin?: string;
 }
 
 export interface RunResult {
@@ -39,7 +40,7 @@ export async function run(argv: string[], opts: RunOptions = {}): Promise<RunRes
   const proc = Bun.spawn(argv, {
     cwd: opts.cwd,
     env: (opts.env ?? process.env) as Record<string, string>,
-    stdin: "ignore",
+    stdin: opts.stdin === undefined ? "ignore" : "pipe",
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -47,6 +48,10 @@ export async function run(argv: string[], opts: RunOptions = {}): Promise<RunRes
     setPriority(proc.pid, 10);
   } catch {
     /* the child may already be gone */
+  }
+  if (opts.stdin !== undefined) {
+    proc.stdin!.write(opts.stdin);
+    proc.stdin!.end();
   }
   let timedOut = false;
   const timer = opts.timeoutMs
