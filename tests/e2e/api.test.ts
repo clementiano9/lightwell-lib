@@ -531,6 +531,29 @@ describe("GET /assets and the web app", () => {
     expect((await raw(td.port, { path: `/assets/${made.id}/original.png` })).status).toBe(401);
   });
 
+  test("honours Range so video can seek and autoplay", async () => {
+    const made = await keep({ kind: "file", path: fixture("night.png") });
+    const full = await td.get(`/assets/${made.id}/original.png`);
+    const size = Number(full.headers["content-length"]);
+    expect(full.headers["accept-ranges"]).toBe("bytes");
+
+    const first4 = await td.get(`/assets/${made.id}/original.png`, { range: "bytes=0-3" });
+    expect(first4.status).toBe(206);
+    expect(first4.headers["content-range"]).toBe(`bytes 0-3/${size}`);
+    expect(first4.headers["content-length"]).toBe("4");
+
+    const openEnded = await td.get(`/assets/${made.id}/original.png`, { range: `bytes=${size - 2}-` });
+    expect(openEnded.status).toBe(206);
+    expect(openEnded.headers["content-range"]).toBe(`bytes ${size - 2}-${size - 1}/${size}`);
+
+    const suffix = await td.get(`/assets/${made.id}/original.png`, { range: "bytes=-5" });
+    expect(suffix.status).toBe(206);
+    expect(suffix.headers["content-range"]).toBe(`bytes ${size - 5}-${size - 1}/${size}`);
+
+    expect((await td.get(`/assets/${made.id}/original.png`, { range: `bytes=${size}-${size + 10}` })).status).toBe(416);
+    expect((await td.get(`/assets/${made.id}/original.png`, { range: "bytes=not-a-range" })).status).toBe(200);
+  });
+
   test("the app shell is served with a strict CSP, and nothing outside the app folder", async () => {
     const placeholder = await td.get("/");
     expect(placeholder.status).toBe(200);

@@ -45,6 +45,44 @@ function mediaFor(f) {
     if (f.sections?.transcript) fig.append(h("p", { class: "loupe-transcript note" }, f.sections.transcript));
     return fig;
   }
+  // Most captures are screen recordings and short clips; loop them silently like a GIF instead of showing one still frame.
+  // Reduced motion keeps the static thumb below, same as every other view.
+  if (f.type === "video" && f.state !== "latent" && f.urls?.original && !reduced()) {
+    const video = h("video", {
+      class: "loupe-video",
+      src: f.urls.original,
+      poster: f.urls.thumb ?? undefined,
+      autoplay: true,
+      loop: true,
+      muted: true,
+      playsinline: true,
+      preload: "auto",
+      draggable: "false",
+      "aria-label": alt,
+    });
+    video.muted = true;
+    // WCAG 2.2.2: an auto-looping clip needs a way to pause it.
+    const toggle = h("button", { type: "button", class: "quiet loupe-video-toggle", "aria-label": "Pause", "aria-pressed": "false" }, icon("pause"));
+    toggle.addEventListener("click", () => {
+      if (video.paused) video.play();
+      else video.pause();
+    });
+    video.addEventListener("play", () => {
+      toggle.setAttribute("aria-label", "Pause");
+      toggle.setAttribute("aria-pressed", "false");
+      clear(toggle);
+      toggle.append(icon("pause"));
+    });
+    video.addEventListener("pause", () => {
+      toggle.setAttribute("aria-label", "Play");
+      toggle.setAttribute("aria-pressed", "true");
+      clear(toggle);
+      toggle.append(icon("play"));
+    });
+    const box = h("div", { class: `loupe-print${f.state === "failed" ? " is-failed" : ""}`, dataset: { state: f.state }, style: { "--ar": aspectOf(f) } }, video, toggle);
+    fig.append(box);
+    return fig;
+  }
   const src = f.urls?.thumb ?? (f.type === "image" || f.type === "screenshot" ? f.urls?.original : null);
   if (!src || f.state === "latent") {
     fig.append(
@@ -306,6 +344,13 @@ export async function renderLoupe(layer, uid, ctx) {
   };
   paint();
 
+  // A playing <video> can keep decoding after its node is gone until the DOM element is garbage collected; stop it now,
+  // which matters when the owner steps through several video frames in a row (ctx.step).
+  for (const v of layer.querySelectorAll("video")) {
+    v.pause();
+    v.removeAttribute("src");
+    v.load();
+  }
   clear(layer);
   const root = h("div", { class: "view loupe", dataset: { view: "loupe" } }, [h("h1", { class: "vh", tabindex: "-1" }, f.title), bar, h("div", { class: "loupe-grid" }, [mediaFor(f), side])]);
   layer.append(root);
