@@ -119,6 +119,23 @@ describe("loupe", () => {
     await context.close();
   });
 
+  test("the cloud toggle opts a frame in and out, and never claims it is local while it is away", async () => {
+    const { page, context } = await openApp(browser, app);
+    await open(page, plain.uid);
+    await openAbout(page);
+    const toggle = page.locator("#loupe .cloud-row .toggle");
+    assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+    assert.equal((await toggle.innerText()).trim(), "cloud: off");
+    await toggle.click();
+    await until(async () => (await toggle.getAttribute("aria-pressed")) === "true");
+    assert.equal((await toggle.innerText()).trim(), "cloud: on");
+    assert.ok(await until(() => /^cloud: on$/m.test(app.frameText(plain.uid))), app.frameText(plain.uid));
+    await toggle.click();
+    await until(async () => (await toggle.getAttribute("aria-pressed")) === "false");
+    assert.equal((await page.locator("#loupe [data-cloud-mark]").innerText()).trim(), "processed on this Mac");
+    await context.close();
+  });
+
   test("design tags sit together in one list, name their kind on hover, and one can be removed", async () => {
     const victim = (await app.api("GET", "/api/clips?limit=100")).json.items.find((f) => f.uid !== plain.uid && f.state === "fixed" && !(f.tags_owner ?? []).length);
     const file = app.frameFile(victim.uid);
@@ -228,12 +245,13 @@ describe("loupe", () => {
       clone.querySelector("details.about")?.remove();
       return clone.textContent;
     });
-    for (const gone of ["words in it", "source", "copy path", "processed on this Mac", "cloud model", "handed out"]) assert.ok(!outside.includes(gone), `${gone} is outside the disclosure`);
+    for (const gone of ["words in it", "source", "copy path", "processed on this Mac", "cloud: off", "handed out"]) assert.ok(!outside.includes(gone), `${gone} is outside the disclosure`);
     await box.locator("summary").focus();
     await page.keyboard.press("Enter");
     assert.equal(await box.evaluate((e) => e.open), true);
     const labels = await box.locator("dt").allInnerTexts();
-    for (const want of ["source", "file", "processing", "cloud model"]) assert.ok(labels.includes(want), `${want} in ${labels}`);
+    for (const want of ["source", "file", "processing"]) assert.ok(labels.includes(want), `${want} in ${labels}`);
+    assert.equal(labels.filter((l) => l === "processing").length, 1, "one processing row, not a separate cloud model row");
     await page.keyboard.press("Space");
     assert.equal(await box.evaluate((e) => e.open), false);
     await context.close();

@@ -173,6 +173,7 @@
 .facts .words { color: var(--ink-2); }
 .facts .words.is-full { display: block; white-space: pre-line; }
 .chemistry { display: inline-flex; align-items: center; gap: 6px; }
+.cloud-row { display: inline-flex; align-items: center; gap: var(--sp-3); margin-left: -10px; }
 .ic-s { width: 16px; height: 16px; }
 .handed { display: grid; gap: 2px; }
 .confirm { margin-top: var(--sp-2); padding: var(--sp-3); border: var(--hairline) solid var(--rule); border-radius: var(--radius-control); color: var(--ink-2); }

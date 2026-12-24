@@ -151,6 +151,8 @@
 /* ---------- group ---------- */
 .group-actions { display: flex; gap: var(--sp-2); align-items: center; }
 .group-head { display: flex; align-items: baseline; gap: var(--sp-4); margin-bottom: var(--sp-2); }
+[data-act="move-up"] .ic { transform: rotate(-90deg); }
+[data-act="move-down"] .ic { transform: rotate(90deg); }
 .group-why { display: flex; align-items: baseline; gap: var(--sp-3); margin-bottom: var(--sp-2); flex-wrap: wrap; }
 .fixer-edit { display: inline-flex; align-items: baseline; gap: var(--sp-3); }
 .fixer-input {

@@ -81,6 +81,20 @@ describe("cloud stage, provider: cli", () => {
     expect(r.json().stages.cloud).toBe("skip:cloud-off");
   });
 
+  test.skipIf(!canRun())("a frame opted in before the global switch is on sends once the owner turns it on, with no --force needed", async () => {
+    const { uid, file } = await addWait(sb, media("images", "clean-ui.png"));
+    optIn(file);
+    configure(sb, { enabled: false });
+    const first = await taste(sb, ["enrich", "--uid", uid, "--stage", "cloud", "--json"], { env: { TASTE_CLAUDE_BIN: FAKE_CLAUDE } });
+    expect(first.json().stages.cloud).toBe("skip:cloud-off");
+
+    configure(sb, { enabled: true, provider: "cli" });
+    // taste enrich always retries skips (src/cli/commands/enrich.ts); skip:cloud-off must be in that retriable set.
+    const second = await taste(sb, ["enrich", "--uid", uid, "--stage", "cloud", "--json"], { env: { TASTE_CLAUDE_BIN: FAKE_CLAUDE } });
+    expect(second.json().stages.cloud).toBe("ok");
+    expect((await taste(sb, ["get", uid, "--json"])).json().cloud).toBe("returned");
+  });
+
   test.skipIf(!canRun())("a missing claude binary skips rather than fails", async () => {
     const { uid, file } = await addWait(sb, media("images", "clean-ui.png"));
     optIn(file);

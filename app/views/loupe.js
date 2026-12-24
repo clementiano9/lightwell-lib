@@ -1,5 +1,6 @@
 import { ApiError, del, get, patch, post, qs } from "../api.js";
 import { backControl } from "../components/back.js";
+import { cloudBlock } from "../components/cloud.js";
 import { noteEditor } from "../components/note.js";
 import { hexRow } from "../components/palette.js";
 import { tagsBlock } from "../components/tags.js";
@@ -273,8 +274,7 @@ function aboutBlock(f) {
   facts.append(
     ...kv("source", f.source?.url ? [h("a", { href: f.source.url, target: "_blank", rel: "noopener noreferrer", class: "src-link" }, sourceHost(f) || f.source.url), " · ", fullMediaBlock(f)] : "file kept"),
     ...kv("file", h("span", { class: "path", dataset: { path: "" } }, showPath(f.path)), " ", h("button", { type: "button", class: "link", dataset: { act: "copy-path" }, onclick: () => copyText(f.path).then(() => say("Copied.", { ms: 1400 })) }, "copy path")),
-    ...kv("processing", cloudLine(f)),
-    ...kv("cloud model", f.cloud === "off" || !f.cloud ? "off" : f.cloud, " ", h("span", { class: "meta" }, "(not in this version)")),
+    ...kv("processing", cloudBlock(f, { onChange: (n) => Object.assign(f, n) })),
   );
   const box = h("details", { class: "about", dataset: { about: "" }, open: aboutOpen || null }, [h("summary", {}, [icon("next", "ic-s"), "about this frame"]), facts]);
   box.addEventListener("toggle", () => {
@@ -282,11 +282,6 @@ function aboutBlock(f) {
   });
   handedOut(f, facts);
   return box;
-}
-
-function cloudLine(f) {
-  const map = { off: "processed on this Mac", on: "processed on this Mac", sent: "sent out for processing", returned: "processed on this Mac" };
-  return h("span", { class: "chemistry", dataset: { cloudMark: "" } }, [icon("local", "ic-s"), map[f.cloud ?? "off"] ?? map.off]);
 }
 
 export async function renderLoupe(layer, uid, ctx) {

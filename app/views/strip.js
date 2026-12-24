@@ -56,8 +56,9 @@ export async function render({ id: slug, params }) {
 
   const title = h("h1", { class: "page-title group-title", tabindex: "-1" }, info.title);
   const pinBtn = h("button", { type: "button", class: "quiet", dataset: { act: "pin" } });
-  const up = h("button", { type: "button", class: "quiet", dataset: { act: "move-up" }, "aria-label": `move ${info.title} up on the table` }, "move up");
-  const down = h("button", { type: "button", class: "quiet", dataset: { act: "move-down" }, "aria-label": `move ${info.title} down on the table` }, "move down");
+  // Reuses the next chevron rather than drawing a new glyph: rotated -90/+90deg it already reads as up/down.
+  const up = h("button", { type: "button", class: "quiet", dataset: { act: "move-up" }, "aria-label": `move ${info.title} up on the table` }, [icon("next"), "move up"]);
+  const down = h("button", { type: "button", class: "quiet", dataset: { act: "move-down" }, "aria-label": `move ${info.title} down on the table` }, [icon("next"), "move down"]);
   const paintPin = () => {
     pinBtn.replaceChildren(icon("pin"), info.pinned ? "unpin" : "pin to the table");
     up.hidden = !info.pinned;

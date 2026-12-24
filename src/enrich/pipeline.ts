@@ -27,8 +27,10 @@ import { ToolMissing } from "./tools.ts";
 // Execution order. The vector stage runs last because its text embedding includes the tags and the summary.
 export const STAGES: readonly StageDef[] = [meta, thumb, palette, ocr, labels, transcript, tags, summary, vector, cloud];
 
-// A skip that a later run, with the tool or network back, can turn into ok.
-export const RETRIABLE_SKIP = /^skip:(missing-|net-denied|speech-unavailable|vision-unavailable)/;
+// A skip that a later run, with the tool, network, cloud switch or key back, can turn into ok. cloud-off and
+// cloud-no-key are here too: without them a frame opted into cloud before the owner flips the global switch on
+// (or adds a key) would stay skipped forever, since its cloud status is already defined once it has skipped once.
+export const RETRIABLE_SKIP = /^skip:(missing-|net-denied|speech-unavailable|vision-unavailable|cloud-off|cloud-no-key)/;
 
 export interface EnrichOptions {
   version?: number;
