@@ -69,9 +69,9 @@ export function ownerVocabulary(db: Database): Set<string> {
   return out;
 }
 
-// Final tag list: owner tags first, then auto tags, never more than MAX_TAGS.
-export function composeTags(owner: readonly string[], auto: readonly string[]): string[] {
+// Final tag list: owner tags first, then auto tags, never more than `max`.
+export function composeTags(owner: readonly string[], auto: readonly string[], max = MAX_TAGS): string[] {
   const out: string[] = [];
   for (const t of [...owner, ...auto]) if (!out.includes(t)) out.push(t);
-  return out.slice(0, MAX_TAGS);
+  return out.slice(0, max);
 }

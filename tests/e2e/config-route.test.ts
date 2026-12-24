@@ -39,12 +39,12 @@ describe("PATCH /api/config/cloud", () => {
   test("turns cloud on, writes config.json, and the daemon's own config() picks it up", async () => {
     const r = await td.send("PATCH", "/api/config/cloud", { enabled: true });
     expect(r.status).toBe(200);
-    expect(r.json().cloud).toEqual({ enabled: true, model: null, provider: "cli", has_key: false });
+    expect(r.json().cloud).toEqual({ enabled: true, auto: false, model: null, provider: "cli", has_key: false });
     const written = JSON.parse(readFileSync(join(sb.state, "config.json"), "utf8"));
     expect(written.cloud).toEqual({ enabled: true });
 
     const doc = await td.get("/api/doctor");
-    expect(doc.json().config.cloud).toEqual({ enabled: true, model: null, provider: "cli", has_key: false });
+    expect(doc.json().config.cloud).toEqual({ enabled: true, auto: false, model: null, provider: "cli", has_key: false });
   });
 
   test("switches provider without disturbing enabled, merging into the same file", async () => {
@@ -53,6 +53,12 @@ describe("PATCH /api/config/cloud", () => {
     expect(r.json().cloud).toMatchObject({ enabled: true, provider: "api" });
     const written = JSON.parse(readFileSync(join(sb.state, "config.json"), "utf8"));
     expect(written.cloud).toEqual({ enabled: true, provider: "api" });
+  });
+
+  test("the every-new-image switch is saved beside the others", async () => {
+    const r = await td.send("PATCH", "/api/config/cloud", { auto: true });
+    expect(r.json().cloud).toMatchObject({ enabled: true, auto: true, provider: "api" });
+    expect((await td.send("PATCH", "/api/config/cloud", { auto: "yes" })).status).toBe(400);
   });
 
   test("saving a key writes to the Keychain (never to config.json) and has_key flips on", async () => {

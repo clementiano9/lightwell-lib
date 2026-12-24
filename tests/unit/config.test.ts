@@ -15,7 +15,8 @@ describe("config defaults", () => {
       phone_inbox: "~/Library/Mobile Documents/com~apple~CloudDocs/Lightwell Inbox",
       phone: { shortcut_url: null },
       digest: { max: 5, min_score: 0.25, store_task_head: true, session_card: true },
-      cloud: { enabled: false, model: null, provider: "cli" },
+      cloud: { enabled: false, auto: false, model: null, provider: "cli" },
+      capture: { trash_original: false },
       sweep_weekday: 0,
     });
   });
@@ -70,14 +71,14 @@ describe("saveConfig", () => {
 
   test("writes a fresh file when none exists, with just the patched fields", () => {
     const config = saveConfig(paths, { cloud: { enabled: true } });
-    expect(config.cloud).toEqual({ enabled: true, model: null, provider: "cli" });
+    expect(config.cloud).toEqual({ enabled: true, auto: false, model: null, provider: "cli" });
     expect(read()).toEqual({ cloud: { enabled: true } });
   });
 
   test("merges into an existing file, leaving unrelated keys and other cloud fields untouched", () => {
     writeFileSync(join(dir, "config.json"), JSON.stringify({ sweep_weekday: 3, cloud: { enabled: true, provider: "api" } }));
     const config = saveConfig(paths, { cloud: { provider: "cli" } });
-    expect(config.cloud).toEqual({ enabled: true, model: null, provider: "cli" });
+    expect(config.cloud).toEqual({ enabled: true, auto: false, model: null, provider: "cli" });
     expect(config.sweep_weekday).toBe(3);
     expect(read()).toEqual({ sweep_weekday: 3, cloud: { enabled: true, provider: "cli" } });
   });

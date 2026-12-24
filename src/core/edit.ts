@@ -6,7 +6,7 @@ import { parseDoc, stringifyDoc } from "./frontmatter.ts";
 import { writeFileAtomic, writeFileExclusive } from "./fsutil.ts";
 import { isoLocal, slugify } from "./ids.ts";
 import { stripsDir, type Paths } from "./paths.ts";
-import { MAX_TAGS, STRIP_KEY_ORDER, type FM } from "./schema.ts";
+import { MAX_TAGS, STRIP_KEY_ORDER, tagLimit, type FM } from "./schema.ts";
 import { composeTags, isValidTag, normalizeTag } from "./vocabulary.ts";
 
 export interface TagOp {
@@ -52,7 +52,7 @@ export function applyTagOps(fm: FM, ops: readonly TagOp[]): void {
       if (!removed.includes(tag)) removed.push(tag);
     }
   }
-  const final = composeTags(owner, tags.filter((t) => !owner.includes(t)));
+  const final = composeTags(owner, tags.filter((t) => !owner.includes(t)), tagLimit(fm.tags_why));
   fm.tags = final;
   fm.tags_owner = owner;
   fm.tags_removed = removed;

@@ -39,12 +39,12 @@ describe("taste doctor", () => {
     await taste(sb, ["add", fixture("night.png")]);
     const quiet = await taste(sb, ["doctor", "--json"], { env: { TASTE_CLAUDE_BIN: "/nonexistent" } });
     expect(quiet.json().warnings.join("\n")).not.toContain("claude not found");
-    expect(quiet.json().config.cloud).toEqual({ enabled: false, model: null, provider: "cli", has_key: false });
+    expect(quiet.json().config.cloud).toEqual({ enabled: false, auto: false, model: null, provider: "cli", has_key: false });
 
     writeFileSync(join(sb.state, "config.json"), JSON.stringify({ cloud: { enabled: true, provider: "cli" } }));
     const loud = await taste(sb, ["doctor", "--json"], { env: { TASTE_CLAUDE_BIN: "/nonexistent" } });
     expect(loud.json().warnings.join("\n")).toContain("claude not found");
-    expect(loud.json().config.cloud).toEqual({ enabled: true, model: null, provider: "cli", has_key: false });
+    expect(loud.json().config.cloud).toEqual({ enabled: true, auto: false, model: null, provider: "cli", has_key: false });
   });
 
   test("with a warning above, the last line points at it instead of saying all good", async () => {

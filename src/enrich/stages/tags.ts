@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { MAX_TAGS } from "../../core/schema.ts";
+import { MAX_TAGS, laneOf } from "../../core/schema.ts";
 import { isValidTag, normalizeTag, ownerVocabulary } from "../../core/vocabulary.ts";
 import type { LabelCandidate, StageDef } from "../context.ts";
 
@@ -50,6 +50,11 @@ interface Candidate {
   score: number;
   why: string;
 }
+
+// Automatic tags that design tags replace: Apple's photo labels ("hamburger"), vocabulary words that only matched text in the
+// image ("light"), and tags from an earlier cloud run.
+export const isReplaceable = (why: unknown): boolean =>
+  laneOf(why) !== null || (typeof why === "string" && /^(vision label: |cloud suggestion|your word in (text seen|vision label))/.test(why));
 
 const clipWhy = (s: string) => (s.length <= 60 ? s : s.slice(0, 57) + "...");
 const words = (s: string): string[] => s.toLowerCase().normalize("NFC").match(/[\p{L}\p{N}]+/gu) ?? [];
@@ -188,6 +193,12 @@ export const tags: StageDef = {
       url: String(fm.source?.url ?? ""),
       stats: libraryStats(ctx),
     });
-    return { status: "ok", patch: { tags: result.auto, tags_why: result.why } };
+    // A local re-run keeps the design tags the cloud model already gave this frame.
+    const had: Record<string, string> = fm.tags_why ?? {};
+    const design = (Array.isArray(fm.tags) ? (fm.tags as string[]) : []).filter((t) => laneOf(had[t]) !== null);
+    if (!design.length) return { status: "ok", patch: { tags: result.auto, tags_why: result.why } };
+    const local = result.auto.filter((t) => !design.includes(t) && !isReplaceable(result.why[t]));
+    const why = Object.fromEntries([...local.map((t) => [t, result.why[t]!]), ...design.map((t) => [t, had[t]!])]);
+    return { status: "ok", patch: { tags: [...design, ...local], tags_why: why } };
   },
 };

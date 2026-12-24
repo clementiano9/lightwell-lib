@@ -1,9 +1,11 @@
 import type { FlagSpec } from "../args.ts";
 import { CliError, EXIT, type Ctx } from "../ctx.ts";
 import type { Database } from "bun:sqlite";
+import { loadConfig } from "../../core/config.ts";
 import { ingest, parseVia, sniffImageExt, type IngestInput, type IngestResult } from "../../core/ingest.ts";
 import { KEPT_LABEL } from "../../core/labels.ts";
 import { frameRel } from "../../core/library.ts";
+import { movesOriginal, trashOriginal } from "../../core/originals.ts";
 
 export const spec: FlagSpec = { text: "string", note: "string", for: "string", title: "string", via: "string", wait: "bool" };
 
@@ -46,6 +48,7 @@ export default async function add(ctx: Ctx): Promise<number> {
   }
 
   const results: IngestResult[] = [];
+  const moveOriginals = movesOriginal(base.via) && loadConfig(ctx.paths).config.capture.trash_original;
   let failed = 0;
   let firstError: CliError | null = null;
   let db: Database | null | undefined;
@@ -65,6 +68,10 @@ export default async function add(ctx: Ctx): Promise<number> {
             ctx.err(`kept, but enrichment stopped: ${(e as Error).message}`);
           }
         }
+      }
+      if (moveOriginals && input.kind === "file" && input.path) {
+        const t = await trashOriginal(ctx.paths, r, input.path);
+        if (!t.trashed) ctx.err(`kept, but the original stayed where it was: ${t.reason}`);
       }
     } catch (e) {
       failed++;

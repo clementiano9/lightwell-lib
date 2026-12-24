@@ -119,6 +119,39 @@ describe("loupe", () => {
     await context.close();
   });
 
+  test("design tags sit together in one list, name their kind on hover, and one can be removed", async () => {
+    const victim = (await app.api("GET", "/api/clips?limit=100")).json.items.find((f) => f.uid !== plain.uid && f.state === "fixed" && !(f.tags_owner ?? []).length);
+    const file = app.frameFile(victim.uid);
+    const lanes = { interface: "category", onboarding: "subcategory", glassmorphism: "style", "geometric sans": "typography", glass: "material", "card grid": "layout", fintech: "subject" };
+    const text = readFileSync(file, "utf8").replace(/^tags(_why)?: .*\n/gm, "");
+    const why = Object.entries(lanes).map(([t, l]) => `"${t}": "${l}, from haiku"`).join(", ");
+    writeFileSync(file, text.replace(/^cloud: .*$/m, `tags: [${Object.keys(lanes).join(", ")}]\ntags_why: {${why}}\ncloud: returned`));
+    app.cli("reindex");
+    const { page, context } = await openApp(browser, app);
+    await open(page, victim.uid);
+    assert.deepEqual(await page.locator("#loupe .tags > [data-tag] .tag-text").allInnerTexts(), Object.keys(lanes));
+    assert.equal(await page.locator('#loupe [data-tag="glass"]').getAttribute("title"), "material, from haiku");
+    if (process.env.LW_SHOT_DIR) await page.screenshot({ path: join(process.env.LW_SHOT_DIR, "loupe.png") });
+    await page.locator('#loupe [data-tag="glass"] .tag-x').click();
+    await page.waitForFunction(() => !document.querySelector('#loupe [data-tag="glass"]'));
+    assert.match(app.frameText(victim.uid), /^tags_removed: \[glass\]$/m);
+    await context.close();
+  });
+
+  test("Settings can send every new image, and a key can be typed in", async () => {
+    const { page, context } = await openApp(browser, app, { hash: "#/settings/privacy" });
+    await page.locator('input[name="seg-cloud-on"]').nth(1).check({ force: true });
+    await page.locator('input[name="seg-cloud-auto"]').nth(1).check({ force: true });
+    await page.getByText("one still from every video, goes to Claude").waitFor();
+    await page.locator('input[name="seg-cloud-provider"]').nth(1).check({ force: true });
+    await page.locator("input.key-input").waitFor();
+    if (process.env.LW_SHOT_DIR) await page.screenshot({ path: join(process.env.LW_SHOT_DIR, "settings.png") });
+    const { cloud } = JSON.parse(readFileSync(join(app.state, "config.json"), "utf8"));
+    assert.deepEqual(cloud, { enabled: true, auto: true, provider: "api" });
+    await app.api("PATCH", "/api/config/cloud", { enabled: false, auto: false, provider: "cli" });
+    await context.close();
+  });
+
   test("the hex of a swatch shows on hover and on focus, and copies on click", async () => {
     const { page, context } = await openApp(browser, app);
     await open(page, plain.uid);

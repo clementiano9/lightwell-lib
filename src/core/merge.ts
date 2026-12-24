@@ -1,7 +1,7 @@
 import { statSync } from "node:fs";
 import { updateFrameFile } from "./frame.ts";
 import type { FM } from "./schema.ts";
-import { MAX_TAGS } from "./schema.ts";
+import { tagLimit } from "./schema.ts";
 import { composeTags } from "./vocabulary.ts";
 
 // Keys only the owner may change. The daemon's patch never overwrites them.
@@ -36,11 +36,11 @@ export function mergeDaemonPatch(current: FM, patch: FM): FM {
         const owner: string[] = current.tags_owner ?? [];
         const removed: string[] = current.tags_removed ?? [];
         const auto = (value as string[]).filter((t) => !owner.includes(t) && !removed.includes(t));
-        out.tags = composeTags(owner, auto).slice(0, MAX_TAGS);
+        out.tags = composeTags(owner, auto, tagLimit(patch.tags_why ?? current.tags_why));
         break;
       }
       case "tags_why": {
-        const tags: string[] = out.tags ?? composeTags(current.tags_owner ?? [], current.tags ?? []);
+        const tags: string[] = out.tags ?? composeTags(current.tags_owner ?? [], current.tags ?? [], tagLimit(value));
         const owner: string[] = current.tags_owner ?? [];
         out.tags_why = Object.fromEntries(Object.entries(value as Record<string, string>).filter(([t]) => tags.includes(t) && !owner.includes(t)));
         break;
@@ -56,7 +56,7 @@ export function mergeDaemonPatch(current: FM, patch: FM): FM {
         out[key] = clone(value);
     }
   }
-  if (out.tags && out.tags_owner) out.tags = composeTags(out.tags_owner, out.tags.filter((t: string) => !out.tags_owner.includes(t)));
+  if (out.tags && out.tags_owner) out.tags = composeTags(out.tags_owner, out.tags.filter((t: string) => !out.tags_owner.includes(t)), tagLimit(out.tags_why));
   for (const k of ["tags", "tags_why", "strips"]) {
     const v = out[k];
     if (v !== undefined && ((Array.isArray(v) && v.length === 0) || (!Array.isArray(v) && typeof v === "object" && Object.keys(v).length === 0))) delete out[k];

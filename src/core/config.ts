@@ -9,7 +9,8 @@ export interface Config {
   phone_inbox: string;
   phone: { shortcut_url: string | null };
   digest: { max: number; min_score: number; store_task_head: boolean; session_card: boolean };
-  cloud: { enabled: boolean; model: string | null; provider: "cli" | "api" };
+  cloud: { enabled: boolean; auto: boolean; model: string | null; provider: "cli" | "api" };
+  capture: { trash_original: boolean };
   sweep_weekday: number;
 }
 
@@ -20,7 +21,8 @@ export const DEFAULT_CONFIG: Config = {
   phone_inbox: "~/Library/Mobile Documents/com~apple~CloudDocs/Lightwell Inbox",
   phone: { shortcut_url: null },
   digest: { max: 5, min_score: 0.25, store_task_head: true, session_card: true },
-  cloud: { enabled: false, model: null, provider: "cli" },
+  cloud: { enabled: false, auto: false, model: null, provider: "cli" },
+  capture: { trash_original: false },
   sweep_weekday: 0,
 };
 
@@ -79,7 +81,7 @@ export function loadConfig(paths: Paths): { config: Config; exists: boolean; err
 
 // Owner edit from Settings only. Merges into the raw file (never written by this process otherwise) so a hand-edited
 // field outside the patch, or one this version does not know about, survives.
-export function saveConfig(paths: Paths, patch: { cloud?: Partial<Config["cloud"]> }): Config {
+export function saveConfig(paths: Paths, patch: { cloud?: Partial<Config["cloud"]>; capture?: Partial<Config["capture"]> }): Config {
   let raw: Record<string, unknown> = {};
   try {
     const parsed: unknown = JSON.parse(readFileSync(configPath(paths), "utf8"));
@@ -88,6 +90,7 @@ export function saveConfig(paths: Paths, patch: { cloud?: Partial<Config["cloud"
     /* no file yet, or unreadable: start fresh rather than lose this write */
   }
   if (patch.cloud) raw.cloud = { ...(isObj(raw.cloud) ? raw.cloud : {}), ...patch.cloud };
+  if (patch.capture) raw.capture = { ...(isObj(raw.capture) ? raw.capture : {}), ...patch.capture };
   mkdirSync(dirname(configPath(paths)), { recursive: true });
   writeFileSync(configPath(paths), `${JSON.stringify(raw, null, 2)}\n`);
   return clampCloudProvider(clampDigestMax(mergeKnown(DEFAULT_CONFIG, raw)));

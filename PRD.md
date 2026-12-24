@@ -142,7 +142,7 @@ Rules. (1) Ingest is a file write by whichever process receives the capture, thr
 
 Other overrides (tests and tooling): `TASTE_PORT`, `TASTE_BIN`, `TASTE_VISION` (helper path), `TASTE_YTDLP`, `TASTE_NET=deny`, `TASTE_PHONE_INBOX`, `TASTE_DAEMON_LABEL`, `TASTE_DEFAULTS_DOMAIN`, `TASTE_DEBUG`, and `TASTE_TEST_*` fault injectors (never read in release paths except to fail).
 
-Invariant: state and cache are never inside the library (DR-11; a database copied mid-transaction by sync can corrupt, stream 5). `config.json` defaults: `{"library":"~/Taste","port":47821,"hotkeys":{"region":"ctrl+cmd+k","clipboard":null},"phone_inbox":"~/Library/Mobile Documents/com~apple~CloudDocs/Lightwell Inbox","digest":{"max":5,"min_score":0.25,"store_task_head":true,"session_card":true},"cloud":{"enabled":false,"model":null,"provider":"cli"},"sweep_weekday":0}`.
+Invariant: state and cache are never inside the library (DR-11; a database copied mid-transaction by sync can corrupt, stream 5). `config.json` defaults: `{"library":"~/Taste","port":47821,"hotkeys":{"region":"ctrl+cmd+k","clipboard":null},"phone_inbox":"~/Library/Mobile Documents/com~apple~CloudDocs/Lightwell Inbox","digest":{"max":5,"min_score":0.25,"store_task_head":true,"session_card":true},"cloud":{"enabled":false,"model":null,"provider":"cli"},"capture":{"trash_original":false},"sweep_weekday":0}`. `capture.trash_original` moves a file added from the menu bar icon or Finder to the Trash once the library copy is verified byte for byte.
 
 ### 5.4 Library layout
 
@@ -283,7 +283,7 @@ Each stage is idempotent, records its result in `enrich.stages`, and degrades to
 | 7 | transcript | `lightwell-vision transcribe` (audio, voice; on-device only) | `## Transcript` | 120 s |
 | 8 | tags | TypeScript (5.11) | `tags`, `tags_why` | |
 | 9 | summary | template: `<Type>; <mood> palette; text: '<first OCR line>'` | `summary` | |
-| 10 | cloud (only if `cloud: on` on the frame, and `config.cloud.enabled`) | `config.cloud.provider`: `cli` (default) shells out to `claude -p --model <config.cloud.model, default haiku>`, the owner's own Claude Code auth, nothing to configure; `api` calls the Anthropic Messages API directly, key from env `ANTHROPIC_API_KEY` or Keychain item `lightwell-anthropic` | up to 3 tag candidates, summary rewrite; `cloud: sent` then `returned`, or back to `on` on error or timeout | 30 s |
+| 10 | cloud (only if `cloud: on` on the frame, and `config.cloud.enabled`) | `config.cloud.provider`: `cli` (default) shells out to `claude -p --model <config.cloud.model, default haiku>`, the owner's own Claude Code auth, nothing to configure; `api` calls the Anthropic Messages API directly, key from env `ANTHROPIC_API_KEY` or Keychain item `lightwell-anthropic` | design tags in lanes (category, subcategory, then up to 2 each of style, typography, material, layout, subject; 14 tags in all), summary rewrite. `config.cloud.auto` sets `cloud: on` for every new image, screenshot or video at capture; `cloud: sent` then `returned`, or back to `on` on error or timeout | 30 s |
 | 11 | index | bun:sqlite upsert; INDEX.md debounced 2 s | | |
 
 Big-type rule: an OCR observation with box height >= 6% of image height and <= 3 words adds candidate `large type`; if it is the only such observation and has 1 word, add `wordmark`.

@@ -30,9 +30,10 @@ describe("cloud stage, provider: cli", () => {
 
     const fm = (await taste(sb, ["get", uid, "--json"])).json();
     expect(fm.cloud).toBe("returned");
-    expect(fm.tags).toContain("glass card");
-    expect(fm.tags).toContain("warm gradient");
-    expect(fm.tags_why["glass card"]).toBe("cloud suggestion (haiku)");
+    expect(fm.tags.slice(0, 8)).toEqual(["interface", "pricing card", "glassmorphism", "geometric sans", "glass", "paper", "centered", "fintech"]);
+    expect(fm.tags).not.toContain("metal"); // two per lane at most
+    expect(fm.tags_why.glass).toBe("material, from haiku");
+    expect(Object.values(fm.tags_why).some((w) => String(w).startsWith("vision label"))).toBe(false);
     expect(fm.summary).toBe("A glossy pricing card over a warm dusk gradient.");
     const invocation = readFileSync(log, "utf8");
     expect(invocation).toContain("--model haiku");
@@ -112,6 +113,68 @@ describe("cloud stage, provider: cli", () => {
   });
 });
 
+describe("every new image", () => {
+  const add = async (cloud: Record<string, unknown>) => {
+    configure(sb, cloud);
+    return addWait(sb, media("images", "clean-ui.png"), [], { TASTE_CLAUDE_BIN: FAKE_CLAUDE });
+  };
+
+  test.skipIf(!canRun())("a new image is tagged without being opted in by hand", async () => {
+    const { uid } = await add({ enabled: true, auto: true, provider: "cli" });
+    const fm = (await taste(sb, ["get", uid, "--json"])).json();
+    expect(fm.cloud).toBe("returned");
+    expect(fm.tags).toContain("glass");
+  });
+
+  test("a new video is opted in too, and another file is not", async () => {
+    configure(sb, { enabled: true, auto: true });
+    const cloudOf = async (path: string) => {
+      const { uid } = (await taste(sb, ["add", path, "--json"])).json();
+      return (await taste(sb, ["get", uid, "--json"])).json().cloud;
+    };
+    const clip = join(sb.root, "clip.mp4");
+    const doc = join(sb.root, "brief.pdf");
+    writeFileSync(clip, "not a real video");
+    writeFileSync(doc, "not a real pdf");
+    expect(await cloudOf(clip)).toBe("on");
+    expect(await cloudOf(doc)).toBe("off");
+  });
+
+  test.skipIf(!canRun())("nothing is sent while the cloud model is off, or auto is off", async () => {
+    for (const cloud of [{ enabled: false, auto: true }, { enabled: true, auto: false }]) {
+      const { uid } = await add(cloud);
+      expect((await taste(sb, ["get", uid, "--json"])).json().cloud).toBe("off");
+      sb.cleanup();
+      sb = sandbox();
+    }
+  });
+
+  test.skipIf(!canRun())("a second run replaces earlier automatic tags and keeps the owner's", async () => {
+    const { uid, file } = await add({ enabled: true, auto: true, provider: "cli" });
+    await taste(sb, ["tag", uid, "+mine", "-paper"]);
+    updateFrameFile(file, (doc) => {
+      doc.fm.tags = [...doc.fm.tags, "old idea", "light"];
+      doc.fm.tags_why = { ...doc.fm.tags_why, "old idea": "cloud suggestion (haiku)", light: "your word in text seen" };
+      doc.fm.cloud = "on";
+    });
+    await taste(sb, ["enrich", "--uid", uid, "--stage", "cloud", "--json"], { env: { TASTE_CLAUDE_BIN: FAKE_CLAUDE, FAKE_CLAUDE_MODE: "generic-tags" } });
+    const fm = (await taste(sb, ["get", uid, "--json"])).json();
+    expect(fm.tags.slice(0, 4)).toEqual(["mine", "graphic design", "poster", "halftone"]);
+    for (const gone of ["glass", "paper", "old idea", "light"]) expect(fm.tags).not.toContain(gone);
+  });
+
+  test.skipIf(!canRun())("a local re-run and an owner edit both keep the design tags", async () => {
+    const { uid } = await add({ enabled: true, auto: true, provider: "cli" });
+    await taste(sb, ["enrich", "--uid", uid, "--stage", "tags", "--json"], { env: { TASTE_CLAUDE_BIN: FAKE_CLAUDE } });
+    await taste(sb, ["tag", uid, "+mine", "-glass"]);
+    const fm = (await taste(sb, ["get", uid, "--json"])).json();
+    expect(fm.tags[0]).toBe("mine");
+    expect(fm.tags).toContain("fintech");
+    expect(fm.tags).not.toContain("glass");
+    expect(fm.tags.length).toBeGreaterThan(7);
+  });
+});
+
 describe("cloud stage, provider: api", () => {
   test.skipIf(!canRun())("skips with a clear reason when no key is configured", async () => {
     const { uid, file } = await addWait(sb, media("images", "clean-ui.png"));
@@ -122,11 +185,14 @@ describe("cloud stage, provider: api", () => {
   });
 
   test.skipIf(!canRun())("posts to the Anthropic Messages API and merges its suggestions", async () => {
+    let sent: any = null;
     const server = Bun.serve({
       port: 0,
       hostname: "127.0.0.1",
-      fetch: () =>
-        Response.json({ content: [{ type: "text", text: JSON.stringify({ tags: ["halftone"], summary: "A halftone poster." }) }] }),
+      fetch: async (req) => {
+        sent = await req.json();
+        return Response.json({ content: [{ type: "text", text: JSON.stringify({ category: "graphic design", subcategory: "poster", style: ["halftone"], typography: [], material: ["paper"], layout: [], subject: [], summary: "A halftone poster." }) }] });
+      },
     });
     try {
       const { uid, file } = await addWait(sb, media("images", "clean-ui.png"));
@@ -138,6 +204,9 @@ describe("cloud stage, provider: api", () => {
       expect(r.json().stages.cloud).toBe("ok");
       const fm = (await taste(sb, ["get", uid, "--json"])).json();
       expect(fm.tags).toContain("halftone");
+      // Without a schema the API answers in prose, which cannot be parsed into tags.
+      expect(sent.output_config.format.type).toBe("json_schema");
+      expect(JSON.stringify(sent.output_config)).not.toContain("maxItems"); // the API rejects it
       expect(fm.summary).toBe("A halftone poster.");
     } finally {
       server.stop(true);

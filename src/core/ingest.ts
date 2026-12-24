@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
+import { loadConfig } from "./config.ts";
 import { CliError, EXIT } from "./errors.ts";
 import { parseFrameText, serializeFrame, titleBody } from "./frame.ts";
 import { copyFileFast, sha256Bytes, sha256File, writeFileAtomic, writeFileExclusive } from "./fsutil.ts";
@@ -151,6 +152,13 @@ function clip(s: string | undefined, max: number): string | undefined {
   return t ? t.slice(0, max) : undefined;
 }
 
+// The owner's standing opt-in (Settings, "every new image and video"). Frames already in the library are never switched on by it.
+function startsInCloud(paths: Paths, type: FrameType): boolean {
+  if (type !== "image" && type !== "screenshot" && type !== "video") return false;
+  const { cloud } = loadConfig(paths).config;
+  return cloud.enabled && cloud.auto;
+}
+
 // Capturing is a file write. Everything else (thumbnails, text, palette) happens later.
 export function ingest(paths: Paths, input: IngestInput, opts: IngestOptions = {}): IngestResult {
   const now = opts.now ?? new Date();
@@ -238,7 +246,7 @@ export function ingest(paths: Paths, input: IngestInput, opts: IngestOptions = {
     if (note) fm.note = note;
     const forProject = clip(input.for, 120);
     if (forProject) fm.for = forProject;
-    fm.cloud = "off";
+    fm.cloud = startsInCloud(paths, type) ? "on" : "off";
     fm.enrich = { version: ENRICH_VERSION, done: false, stages: {} };
 
     let id = "";

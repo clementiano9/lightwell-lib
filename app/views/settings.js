@@ -47,8 +47,8 @@ const cloudSeg = (name, options, current, onpick) =>
   ));
 
 function cloudSetting(doc) {
-  const initial = doc.config?.cloud ?? { enabled: false, provider: "cli", has_key: false };
-  const state = { enabled: !!initial.enabled, provider: initial.provider === "api" ? "api" : "cli", has_key: !!initial.has_key };
+  const initial = doc.config?.cloud ?? { enabled: false, auto: false, provider: "cli", has_key: false };
+  const state = { enabled: !!initial.enabled, auto: !!initial.auto, provider: initial.provider === "api" ? "api" : "cli", has_key: !!initial.has_key };
   const el = h("div", { class: "setting" });
 
   async function patchCloud(fields) {
@@ -64,7 +64,7 @@ function cloudSetting(doc) {
     clear(el);
     const rows = [
       h("p", { class: "setting-title" }, `Cloud model · ${state.enabled ? "on" : "off"}`),
-      h("p", { class: "meta" }, "Only for groups or clips I choose. It sends the thumbnail and its text, never the file, and a sent out mark shows while it is away."),
+      h("p", { class: "meta" }, "Claude tags an image by category, style, typography, material, layout and subject. It gets a small copy of the image with my tags and mood words, never the original file."),
       cloudSeg("cloud-on", [[false, "off"], [true, "on"]], state.enabled, async (value) => {
         const cloud = await patchCloud({ enabled: value });
         if (!cloud) return;
@@ -75,6 +75,15 @@ function cloudSetting(doc) {
     ];
     if (state.enabled) {
       rows.push(
+        h("p", { class: "meta seg-gap" }, "What to tag"),
+        cloudSeg("cloud-auto", [[false, "only ones I choose"], [true, "every new image and video"]], state.auto, async (value) => {
+          const cloud = await patchCloud({ auto: value });
+          if (!cloud) return;
+          state.auto = cloud.auto;
+          say(value ? "Every new image and video will be tagged by Claude." : "Only what I choose will be tagged by Claude.");
+          render();
+        }),
+        h("p", { class: "meta" }, state.auto ? "A small copy of every image, and one still from every video, goes to Claude as I save it. What is already here is not sent." : "I turn it on for one image or video at a time, when I open it."),
         h("p", { class: "meta seg-gap" }, "Provider"),
         cloudSeg("cloud-provider", [["cli", "this Mac's Claude Code"], ["api", "Anthropic API key"]], state.provider, async (value) => {
           const cloud = await patchCloud({ provider: value });
@@ -129,11 +138,36 @@ function cloudSetting(doc) {
 
 function privacy(doc) {
   return [
-    block(h("p", { class: "voice-s" }, [h("span", { class: "local" }, [icon("local", "ic-s"), "on this Mac"]), "Everything is processed on this Mac. Nothing I keep leaves it unless I send it out myself."])),
+    block(h("p", { class: "voice-s" }, [h("span", { class: "local" }, [icon("local", "ic-s"), "on this Mac"]), "Everything is processed on this Mac by default. Nothing leaves unless I turn on the cloud model below, for what I choose or for every new image and video."])),
     cloudSetting(doc),
     block(h("p", { class: "setting-title" }, "Full media"), h("p", { class: "meta" }, "I keep the link, a thumbnail, captions and my notes. Full files only when I ask, one at a time, with the source's terms.")),
     block(h("p", { class: "setting-title" }, "What AI tools receive"), h("p", { class: "meta" }, ["A sheet of a few references (titles, hex, mood, why, paths) goes to the tool's model when it starts design work. The tool can open the files those paths point to. ", h("a", { href: "#/sheets" }, "see Sheets")])),
   ];
+}
+
+function originalSetting(doc) {
+  let on = !!doc.config?.capture?.trash_original;
+  const el = h("div", { class: "setting", dataset: { setting: "trash-original" } });
+  function render() {
+    clear(el);
+    el.append(
+      h("p", { class: "setting-title" }, `Move the original to the Trash · ${on ? "on" : "off"}`),
+      h("p", { class: "meta" }, "When I add a file from the menu bar icon or Finder, the original goes to the Trash once its copy here is checked. Files dropped in this window stay where they are."),
+      cloudSeg("trash-original", [[false, "off"], [true, "on"]], on, async (value) => {
+        try {
+          const { capture: saved } = await apiPatch("/api/config/capture", { trash_original: value });
+          on = saved.trash_original;
+          if (doc.config) doc.config.capture = saved;
+          say(on ? "Originals go to the Trash after they are kept." : "Originals stay where they are.");
+        } catch (e) {
+          say(e.message, { assertive: true });
+        }
+        render();
+      }),
+    );
+  }
+  render();
+  return el;
 }
 
 function capture(doc) {
@@ -142,6 +176,7 @@ function capture(doc) {
     block(h("p", { class: "setting-title" }, "From a terminal"), h("p", {}, cmd("taste add <link or file>"))),
     block(h("p", { class: "setting-title" }, "From a folder"), h("p", { class: "meta" }, `Anything dropped in ${showPath(doc.paths.library)}/inbox is kept.`)),
     block(h("p", { class: "setting-title" }, "From this window"), h("p", { class: "meta" }, "Drop a file or a link anywhere on the table.")),
+    originalSetting(doc),
   ];
 }
 
@@ -186,7 +221,7 @@ function checks(doc) {
       "privacy",
       cloud?.enabled ? "look" : "ok",
       cloud?.enabled
-        ? `cloud enrichment is on (${cloud.provider}); frames marked cloud: on leave this Mac`
+        ? `cloud enrichment is on (${cloud.provider}); ${cloud.auto ? "every new image and video still leaves" : "frames marked cloud: on leave"} this Mac`
         : "processed on this Mac; no cloud model",
     ),
   );

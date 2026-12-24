@@ -286,7 +286,7 @@ export async function runDoctor(paths: Paths, opts: { fix?: boolean; home?: stri
     app_dir: await appDir(),
     local_bin: localBin,
     shim,
-    config: { exists: cfg.exists, valid: cfg.error === null, path: configPath(paths), cloud: { ...cfg.config.cloud, has_key: (await anthropicApiKey(process.env)) !== null } },
+    config: { exists: cfg.exists, valid: cfg.error === null, path: configPath(paths), cloud: { ...cfg.config.cloud, has_key: (await anthropicApiKey(process.env)) !== null }, capture: cfg.config.capture },
     token: tokenInfo,
     library: { exists: libraryExists, frames: valid.length + invalid.length, valid: valid.length, invalid },
     cache,
