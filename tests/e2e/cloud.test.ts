@@ -30,9 +30,9 @@ describe("cloud stage, provider: cli", () => {
 
     const fm = (await taste(sb, ["get", uid, "--json"])).json();
     expect(fm.cloud).toBe("returned");
-    expect(fm.tags.slice(0, 8)).toEqual(["interface", "pricing card", "glassmorphism", "geometric sans", "glass", "paper", "centered", "fintech"]);
-    expect(fm.tags).not.toContain("metal"); // two per lane at most
-    expect(fm.tags_why.glass).toBe("material, from haiku");
+    // no "interface" (on most of the library), no "glass" beside "glassmorphism", no word off the list, no second spelling
+    expect(fm.tags).toEqual(["pricing page", "finance", "glassmorphism", "paper", "metal", "serif display", "card grid"]);
+    expect(fm.tags_why.paper).toBe("material, from haiku");
     expect(Object.values(fm.tags_why).some((w) => String(w).startsWith("vision label"))).toBe(false);
     expect(fm.summary).toBe("A glossy pricing card over a warm dusk gradient.");
     const invocation = readFileSync(log, "utf8");
@@ -137,7 +137,7 @@ describe("every new image", () => {
     const { uid } = await add({ enabled: true, auto: true, provider: "cli" });
     const fm = (await taste(sb, ["get", uid, "--json"])).json();
     expect(fm.cloud).toBe("returned");
-    expect(fm.tags).toContain("glass");
+    expect(fm.tags).toContain("glassmorphism");
   });
 
   test("a new video is opted in too, and another file is not", async () => {
@@ -174,18 +174,18 @@ describe("every new image", () => {
     await taste(sb, ["enrich", "--uid", uid, "--stage", "cloud", "--json"], { env: { TASTE_CLAUDE_BIN: FAKE_CLAUDE, FAKE_CLAUDE_MODE: "generic-tags" } });
     const fm = (await taste(sb, ["get", uid, "--json"])).json();
     expect(fm.tags.slice(0, 4)).toEqual(["mine", "graphic design", "poster", "halftone"]);
-    for (const gone of ["glass", "paper", "old idea", "light"]) expect(fm.tags).not.toContain(gone);
+    for (const gone of ["glassmorphism", "paper", "old idea", "light"]) expect(fm.tags).not.toContain(gone);
   });
 
   test.skipIf(!canRun())("a local re-run and an owner edit both keep the design tags", async () => {
     const { uid } = await add({ enabled: true, auto: true, provider: "cli" });
     await taste(sb, ["enrich", "--uid", uid, "--stage", "tags", "--json"], { env: { TASTE_CLAUDE_BIN: FAKE_CLAUDE } });
-    await taste(sb, ["tag", uid, "+mine", "-glass"]);
+    await taste(sb, ["tag", uid, "+mine", "-metal"]);
     const fm = (await taste(sb, ["get", uid, "--json"])).json();
     expect(fm.tags[0]).toBe("mine");
-    expect(fm.tags).toContain("fintech");
-    expect(fm.tags).not.toContain("glass");
-    expect(fm.tags.length).toBeGreaterThan(7);
+    expect(fm.tags).toContain("finance");
+    expect(fm.tags).not.toContain("metal");
+    expect(fm.tags.length).toBeLessThanOrEqual(7);
   });
 });
 

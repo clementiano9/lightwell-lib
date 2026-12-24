@@ -18,9 +18,9 @@ case "${FAKE_CLAUDE_MODE:-ok}" in
     printf '%s\n' '{"type":"result","is_error":false,"result":"not json"}'
     ;;
   generic-tags)
-    printf '%s\n' '{"type":"result","is_error":false,"result":"{\"category\":\"graphic design\",\"subcategory\":\"poster\",\"style\":[\"screenshot\",\"clean\",\"halftone\"],\"typography\":[],\"material\":[],\"layout\":[],\"subject\":[],\"summary\":\"A halftone poster.\"}"}'
+    printf '%s\n' '{"type":"result","is_error":false,"result":"{\"category\":\"graphic design\",\"subcategory\":\"poster\",\"domain\":[],\"style\":[\"screenshot\",\"halftone\"],\"material\":[],\"typography\":[],\"layout\":[],\"subject\":[\"clean\"],\"owner_words\":[],\"summary\":\"A halftone poster.\"}"}'
     ;;
   *)
-    printf '%s\n' '{"type":"result","is_error":false,"result":"{\"category\":\"interface\",\"subcategory\":\"pricing card\",\"style\":[\"glassmorphism\"],\"typography\":[\"geometric sans\"],\"material\":[\"glass\",\"paper\",\"metal\"],\"layout\":[\"centered\"],\"subject\":[\"fintech\"],\"summary\":\"A glossy pricing card over a warm dusk gradient.\"}"}'
+    printf '%s\n' '{"type":"result","is_error":false,"result":"{\"category\":\"interface\",\"subcategory\":\"pricing page\",\"domain\":[\"finance\"],\"style\":[\"glassmorphism\",\"made up\"],\"material\":[\"glass\",\"paper\",\"metal\"],\"typography\":[\"serif display\"],\"layout\":[\"card grid\"],\"subject\":[\"Pricing Cards\"],\"owner_words\":[\"mine\",\"not mine\"],\"summary\":\"A glossy pricing card over a warm dusk gradient.\"}"}'
     ;;
 esac

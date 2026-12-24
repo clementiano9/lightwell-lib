@@ -51,10 +51,10 @@ interface Candidate {
   why: string;
 }
 
-// Automatic tags that design tags replace: Apple's photo labels ("hamburger"), vocabulary words that only matched text in the
-// image ("light"), and tags from an earlier cloud run.
+// Automatic tags that design tags replace: Apple's photo labels ("hamburger"), the big-type guesses, vocabulary words that only
+// matched text in the image ("light"), and tags from an earlier cloud run.
 export const isReplaceable = (why: unknown): boolean =>
-  laneOf(why) !== null || (typeof why === "string" && /^(vision label: |cloud suggestion|your word in (text seen|vision label))/.test(why));
+  laneOf(why) !== null || (typeof why === "string" && /^(vision label: |large type in|one large word|cloud suggestion|your word in (text seen|vision label))/.test(why));
 
 const clipWhy = (s: string) => (s.length <= 60 ? s : s.slice(0, 57) + "...");
 const words = (s: string): string[] => s.toLowerCase().normalize("NFC").match(/[\p{L}\p{N}]+/gu) ?? [];
@@ -140,7 +140,7 @@ export function mergeTags(input: TagInput): TagResult {
   return { tags: [...owner, ...auto].slice(0, input.max ?? MAX_TAGS), auto, why, rejected };
 }
 
-function libraryStats(ctx: Parameters<StageDef["run"]>[0]): TagStats {
+export function libraryStats(ctx: Parameters<StageDef["run"]>[0]): TagStats {
   const frames = (ctx.db.query("SELECT count(*) AS n FROM frames").get() as { n: number }).n;
   let counts: Map<string, number> | null = null;
   return {

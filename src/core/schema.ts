@@ -1,8 +1,6 @@
 export const SCHEMA_VERSION = 1;
 export const ENRICH_VERSION = 1;
 export const MAX_TAGS = 7;
-// A frame tagged by the cloud model carries design tags in named lanes, so it may hold more.
-export const MAX_DESIGN_TAGS = 14;
 export const TAG_LANES = ["category", "subcategory", "style", "typography", "material", "layout", "subject"] as const;
 export type TagLane = (typeof TAG_LANES)[number];
 
@@ -11,9 +9,6 @@ export function laneOf(why: unknown): TagLane | null {
   const lane = typeof why === "string" ? /^(\w+), from /.exec(why)?.[1] : undefined;
   return TAG_LANES.find((l) => l === lane) ?? null;
 }
-
-export const tagLimit = (why: unknown): number =>
-  typeof why === "object" && why !== null && Object.values(why).some((w) => laneOf(w) !== null) ? MAX_DESIGN_TAGS : MAX_TAGS;
 
 export const FRAME_TYPES = ["image", "screenshot", "page", "video", "audio", "voice", "text", "file", "prompt"] as const;
 export type FrameType = (typeof FRAME_TYPES)[number];
@@ -208,7 +203,7 @@ export function validateFrame(fm: unknown): Issue[] {
     if (fm[k] === undefined) continue;
     if (!Array.isArray(fm[k]) || !fm[k].every(isStr)) bad(k, "not a list of strings");
   }
-  if (Array.isArray(fm.tags) && fm.tags.length > tagLimit(fm.tags_why)) bad("tags", `more than ${tagLimit(fm.tags_why)} tags`);
+  if (Array.isArray(fm.tags) && fm.tags.length > 7) bad("tags", "more than 7 tags");
   if (Array.isArray(fm.tags_owner) && fm.tags_owner.length > 7) bad("tags_owner", "more than 7 tags");
   if (fm.tags_why !== undefined) {
     if (!isObj(fm.tags_why)) bad("tags_why", "not a map");
