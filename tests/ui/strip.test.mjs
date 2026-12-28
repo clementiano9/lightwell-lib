@@ -47,22 +47,43 @@ describe("groups", () => {
 
   test("editing why here, the name and the introduction writes strips/<slug>.md", async () => {
     const { page, context } = await openApp(browser, app, { hash: "#/group/quiet-cards" });
-    await page.waitForSelector("[data-view=group] [data-fixer]");
+    await page.waitForSelector("[data-view=group] .group-reason");
+    assert.equal(await page.locator("[data-view=group] :is([data-fixer], input.rename):visible").count(), 0, "no fields at rest");
+    await page.locator("[data-view=group] [data-act=why]").click();
     await page.locator("[data-view=group] [data-fixer]").fill("white ground, one bold word");
     await page.keyboard.press("Enter");
     assert.ok(await until(() => file("quiet-cards").includes('fixer: "white ground, one bold word"')), file("quiet-cards"));
+    await page.waitForFunction(() => document.activeElement?.dataset?.act === "why", null, { timeout: 2000 });
     // more than ten words is refused where it is typed
+    await page.locator("[data-view=group] [data-act=why]").click();
     await page.locator("[data-view=group] [data-fixer]").fill("one two three four five six seven eight nine ten eleven");
     await page.keyboard.press("Enter");
     assert.match(await page.locator(".fixer-edit").innerText(), /ten words at most/);
     assert.ok(!file("quiet-cards").includes("eleven"));
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator(".group-why").innerText(), "white ground, one bold word", "Esc keeps the last good one");
+    await page.locator("[data-view=group] [data-act=rename]").click();
+    await page.locator("input.rename-title").fill("not this");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator(".group-title").innerText(), "quiet cards");
     await page.locator("[data-view=group] [data-act=rename]").click();
     await page.locator("input.rename-title").fill("quiet white cards");
     await page.keyboard.press("Enter");
     assert.ok(await until(() => file("quiet-cards").includes('title: "quiet white cards"')));
+    // an emptied introduction leaves a plus, which opens it again
+    await page.locator("[data-view=group] [data-note]").fill("");
+    await page.locator("[data-view=group] details summary").focus();
+    await page.locator("[data-view=group] [data-note]").waitFor({ state: "detached" });
+    await page.locator("[data-view=group] [data-act=about]").click();
+    await page.keyboard.press("Escape");
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "Add a line about this group");
+    await page.keyboard.press("Enter");
     await page.locator("[data-view=group] [data-note]").fill("single image cards on a white ground");
-    await page.locator("[data-view=group] .group-title").click();
+    await page.locator("[data-view=group] details summary").focus();
     assert.ok(await until(() => file("quiet-cards").includes("single image cards on a white ground")));
+    assert.equal(await page.locator(".group-title").innerText(), "quiet white cards");
+    assert.equal(await page.locator(".group-why").innerText(), "white ground, one bold word");
+    assert.equal(await page.locator("[data-view=group] [data-note]").isVisible(), true, "the introduction stays once written");
     await shot(page, "group");
     await context.close();
   });
@@ -144,12 +165,14 @@ describe("groups", () => {
     await context.close();
   });
 
-  test("regroup lays the whole group out and a frame can be taken out of it", async () => {
+  test("edit lays the whole group out and a frame can be taken out of it", async () => {
     const { page, context } = await openApp(browser, app);
     const slug = (await tableOrder(page))[0];
     await page.locator(`[data-strip="${slug}"] .ledge-link`).focus();
-    await page.locator(`[data-strip="${slug}"] button[data-act=regroup]`).click();
-    await page.waitForSelector(`[data-view=group][data-strip="${slug}"] .take-out`);
+    await page.locator(`[data-strip="${slug}"] .ledge-link`).click();
+    await page.waitForSelector(`[data-view=group][data-strip="${slug}"] .take-out`, { state: "attached" });
+    assert.equal(await page.locator(".take-out").first().isVisible(), false);
+    await page.locator("[data-view=group] [data-act=take-out]").click();
     const victim = page.locator("[data-group-frames] li").first();
     const uid = await victim.locator("button.frame").getAttribute("data-frame");
     assert.match(app.frameText(uid), new RegExp(`^strips: \\[.*${slug}.*\\]$`, "m"));
@@ -159,15 +182,35 @@ describe("groups", () => {
     await context.close();
   });
 
-  test("rename on the table edits the title in place and keeps the file name", async () => {
+  test("a new name keeps the file name, and the table shows it at once", async () => {
     const { page, context } = await openApp(browser, app);
     const slug = (await tableOrder(page))[0];
-    await page.locator(`[data-strip="${slug}"] .ledge-link`).focus();
-    await page.locator(`[data-strip="${slug}"] button[data-act=rename]`).click();
-    await page.locator(`[data-strip="${slug}"] input.rename`).fill("a better name");
+    await go(page, `#/group/${slug}`);
+    await page.locator("[data-view=group] [data-act=rename]").click();
+    await page.locator("[data-view=group] input.rename").fill("a better name");
     await page.keyboard.press("Enter");
     assert.ok(await until(() => file(slug).includes('title: "a better name"')));
-    await page.waitForFunction((sl) => document.querySelector(`[data-strip="${sl}"] .ledge-link`)?.textContent === "a better name", slug);
+    await go(page, "#/table");
+    await page.waitForFunction((sl) => document.querySelector(`[data-ledge][data-strip="${sl}"] .ledge-link`)?.textContent === "a better name", slug);
+    await context.close();
+  });
+
+  test("a group can send to Claude always or never, and says so in its head", async () => {
+    await app.api("PATCH", "/api/config/cloud", { enabled: true });
+    const { page, context } = await openApp(browser, app, { hash: "#/group/quiet-cards" });
+    await page.waitForSelector("[data-view=group] details.about summary");
+    await page.locator("[data-view=group] details.about summary").click();
+    const pick = (v) => page.locator(`[data-choice="seg-Send-to-Claude"] input[value="${v}"]`).check();
+    await pick("on");
+    assert.ok(await until(() => /^cloud: on$/m.test(file("quiet-cards"))), file("quiet-cards"));
+    await page.locator("[data-view=group] [data-cloud-mark]").waitFor();
+    assert.equal(await page.locator("[data-view=group] [data-cloud-mark]").innerText(), "goes to Claude");
+    await pick("off");
+    assert.ok(await until(() => /^cloud: off$/m.test(file("quiet-cards"))));
+    await page.locator("[data-view=group] [data-cloud-mark]").waitFor({ state: "detached" });
+    await pick("");
+    assert.ok(await until(() => !/^cloud:/m.test(file("quiet-cards"))));
+    await app.api("PATCH", "/api/config/cloud", { enabled: false });
     await context.close();
   });
 });

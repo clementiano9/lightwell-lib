@@ -141,10 +141,10 @@ export function colourMatch(names: readonly string[], palette: readonly string[]
   return best.length ? { score: sum / best.length, best } : null;
 }
 
-function groupHits(db: Database, g: Group, type: FrameType | null | undefined): Map<string, number> {
+function groupHits(db: Database, g: Group, type: FrameType | null | undefined, cap: number): Map<string, number> {
   const sql =
     `SELECT f.uid AS uid, ${BM25} AS b FROM frames_fts JOIN frames f ON f.rowid = frames_fts.rowid ` +
-    `WHERE frames_fts MATCH ?${type ? " AND f.type = ?" : ""} ORDER BY b LIMIT ${CANDIDATES_PER_GROUP}`;
+    `WHERE frames_fts MATCH ?${type ? " AND f.type = ?" : ""} ORDER BY b LIMIT ${cap}`;
   const args: string[] = [ftsGroup(g)];
   if (type) args.push(type);
   const rows = db.query(sql).all(...args) as Array<{ uid: string; b: number }>;
@@ -175,13 +175,13 @@ interface Gathered {
   lightTerms: string[];
 }
 
-function gather(db: Database, q: ParsedQuery, opts: SearchOptions): Gathered {
+function gather(db: Database, q: ParsedQuery, opts: SearchOptions, cap = CANDIDATES_PER_GROUP): Gathered {
   const lightTerms = [...q.light];
   if (opts.warm) lightTerms.push("warm");
   if (opts.cool) lightTerms.push("cool");
   const hasDials = opts.temp != null || opts.bright != null;
   const hits = new Map<Group, Map<string, number>>();
-  for (const g of q.groups) hits.set(g, groupHits(db, g, opts.type));
+  for (const g of q.groups) hits.set(g, groupHits(db, g, opts.type, cap));
   const scanned = q.colour.length > 0 || lightTerms.length > 0 || hasDials || (q.groups.length === 0 && q.types.length > 0);
   let rows: Row[];
   if (scanned) rows = loadRows(db, null, opts.type);
@@ -197,19 +197,19 @@ function gather(db: Database, q: ParsedQuery, opts: SearchOptions): Gathered {
 const SEMANTIC_LIFT = 0.2;
 const SEMANTIC_MAX_ROWS = 400;
 
-function rank(db: Database, paths: Paths, g: Gathered, opts: SearchOptions, queryVec: Float32Array | null): SearchResult[] {
-  const { q, rows, hits, lightTerms } = g;
-  const limit = Math.max(1, Math.min(opts.limit ?? 20, 200));
+interface Scored {
+  row: Row;
+  num: number;
+  den: number;
+  score: number;
+  matched: Group[];
+  satisfiedLight: string[];
+  colour: ColourMatch | null;
+}
 
-  interface Scored {
-    row: Row;
-    num: number;
-    den: number;
-    score: number;
-    matched: Group[];
-    satisfiedLight: string[];
-    colour: ColourMatch | null;
-  }
+// The semantic component is read for frames that could reach the first `window` places; Infinity reads it for every match.
+function scoreRows(db: Database, g: Gathered, opts: SearchOptions, queryVec: Float32Array | null, window: number): Scored[] {
+  const { q, rows, hits, lightTerms } = g;
   const bonus = (r: Row) => (VISUAL_TYPES.includes(r.type) ? VISUAL_BONUS : 0);
   const finish = (num: number, den: number, r: Row) => Math.min(1, Math.round((num / den + bonus(r)) * NOT_THIS_FACTOR ** r.not_this * 1000) / 1000);
 
@@ -268,8 +268,8 @@ function rank(db: Database, paths: Paths, g: Gathered, opts: SearchOptions, quer
   scored.sort(order);
 
   if (queryVec && scored.length) {
-    const cut = (scored[Math.min(limit, scored.length) - 1]?.score ?? 0) - SEMANTIC_LIFT;
-    const near = scored.filter((s) => s.score >= cut).slice(0, SEMANTIC_MAX_ROWS);
+    const cut = (scored[Math.min(window, scored.length) - 1]?.score ?? 0) - SEMANTIC_LIFT;
+    const near = window === Infinity ? scored : scored.filter((s) => s.score >= cut).slice(0, SEMANTIC_MAX_ROWS);
     const vecs = loadTextVectors(db, near.map((s) => s.row.uid));
     for (const s of near) {
       const v = vecs.get(s.row.uid);
@@ -279,10 +279,13 @@ function rank(db: Database, paths: Paths, g: Gathered, opts: SearchOptions, quer
     }
     scored.sort(order);
   }
+  return scored;
+}
 
+function toResults(db: Database, paths: Paths, q: ParsedQuery, scored: readonly Scored[]): SearchResult[] {
   const pinned = new Map((db.query("SELECT slug, title FROM strips WHERE pinned = 1").all() as Array<{ slug: string; title: string }>).map((s) => [s.slug, s.title]));
   const words = [...q.free, ...q.light, ...q.colour].flatMap((w) => synonymsOf(w));
-  return scored.slice(0, limit).map(({ row: r, score, matched, satisfiedLight, colour }) => {
+  return scored.map(({ row: r, score, matched, satisfiedLight, colour }) => {
     const nearColour = (colour?.best ?? []).filter((b) => b.near);
     const nearNames = new Set(nearColour.map((b) => b.name));
     const lightWhy = satisfiedLight.filter((t) => !matched.some((m) => m.label === t));
@@ -306,6 +309,11 @@ function rank(db: Database, paths: Paths, g: Gathered, opts: SearchOptions, quer
       score,
     };
   });
+}
+
+function rank(db: Database, paths: Paths, g: Gathered, opts: SearchOptions, queryVec: Float32Array | null): SearchResult[] {
+  const limit = Math.max(1, Math.min(opts.limit ?? 20, 200));
+  return toResults(db, paths, g.q, scoreRows(db, g, opts, queryVec, limit).slice(0, limit));
 }
 
 function noteMentions(db: Database, uid: string, words: readonly string[]): boolean {
@@ -339,6 +347,35 @@ export async function search(db: Database, paths: Paths, query: string | ParsedQ
     else if (left > 0) vec = await Promise.race([pending, new Promise<null>((r) => setTimeout(() => r(null), left))]);
   }
   return rank(db, paths, gathered, opts, vec);
+}
+
+export interface SearchPage {
+  results: SearchResult[];
+  total: number;
+  types: Partial<Record<FrameType, number>>;
+}
+
+function pageOf<T>(all: readonly T[], typeOf: (x: T) => FrameType, type: FrameType | null | undefined, offset: number, limit: number) {
+  const types: SearchPage["types"] = {};
+  for (const x of all) types[typeOf(x)] = (types[typeOf(x)] ?? 0) + 1;
+  const matching = type ? all.filter((x) => typeOf(x) === type) : all;
+  return { slice: matching.slice(offset, offset + limit), total: matching.length, types };
+}
+
+// One page of every match. The order never depends on offset or limit, so pages of one query do not overlap or skip.
+export async function searchPage(db: Database, paths: Paths, query: string, opts: SearchOptions & { offset?: number } = {}): Promise<SearchPage> {
+  const q = parseQuery(query);
+  const pending = opts.queryVec !== undefined ? opts.queryVec : startQueryEmbedding(db, q, opts.env);
+  const all = { ...opts, type: null };
+  const gathered = gather(db, q, all, -1);
+  const scored = scoreRows(db, gathered, all, pending ? await pending : null, Infinity);
+  const page = pageOf(scored, (s) => s.row.type, opts.type, opts.offset ?? 0, opts.limit ?? 20);
+  return { results: toResults(db, paths, q, page.slice), total: page.total, types: page.types };
+}
+
+export function likePage(db: Database, paths: Paths, uid: string, opts: { type?: FrameType | null; offset?: number; limit?: number } = {}): SearchPage {
+  const page = pageOf(likeFrames(db, paths, uid, Infinity), (r) => r.type, opts.type, opts.offset ?? 0, opts.limit ?? 20);
+  return { results: page.slice, total: page.total, types: page.types };
 }
 
 // Frames that look like the given one, nearest first (PRD 5.12 step 5).

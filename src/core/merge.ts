@@ -5,7 +5,7 @@ import { MAX_TAGS } from "./schema.ts";
 import { composeTags } from "./vocabulary.ts";
 
 // Keys only the owner may change. The daemon's patch never overwrites them.
-const OWNER_KEYS = ["note", "for", "tags_owner", "tags_removed", "strips_removed"];
+const OWNER_KEYS = ["note", "for", "tags_owner", "tags_removed", "strips_removed", "mood_by", "palette_by", "cloud_by"];
 // Keys that are fixed once written.
 const IMMUTABLE_KEYS = ["lightwell", "uid", "captured_at", "captured_via"];
 
@@ -14,8 +14,11 @@ const clone = <T>(v: T): T => structuredClone(v);
 // Merges what an enrichment run produced into the frame as it is now. Owner edits always survive.
 export function mergeDaemonPatch(current: FM, patch: FM): FM {
   const out: FM = clone(current);
+  const ownMood: string[] = current.mood_by === "owner" ? (current.mood ?? []) : [];
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined || OWNER_KEYS.includes(key) || IMMUTABLE_KEYS.includes(key)) continue;
+    if (key === "mood" && current.mood_by === "owner") continue;
+    if ((key === "palette" || key === "palette_names") && current.palette_by === "owner") continue;
     switch (key) {
       case "title":
       case "title_by":
@@ -35,7 +38,7 @@ export function mergeDaemonPatch(current: FM, patch: FM): FM {
       case "tags": {
         const owner: string[] = current.tags_owner ?? [];
         const removed: string[] = current.tags_removed ?? [];
-        const auto = (value as string[]).filter((t) => !owner.includes(t) && !removed.includes(t));
+        const auto = (value as string[]).filter((t) => !owner.includes(t) && !removed.includes(t) && !ownMood.includes(t));
         out.tags = composeTags(owner, auto).slice(0, MAX_TAGS);
         break;
       }

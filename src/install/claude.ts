@@ -10,10 +10,9 @@ import { jsonText, readJson, removeHooks, unifiedDiff, upsertHook, writeKeepingM
 import { SKILL_TEXT, isLightwellSkill, removeSkill, skillFile, writeSkill } from "./skill.ts";
 
 export const TARGET = "claude";
-export const HOOKS = [
-  { event: "UserPromptSubmit", sub: "claude-prompt", timeout: 5 },
-  { event: "SessionStart", sub: "claude-session", timeout: 5, matcher: "startup|resume|clear|compact" },
-] as const;
+export const HOOKS = [{ event: "SessionStart", sub: "claude-session", timeout: 5, matcher: "startup|resume|clear|compact" }] as const;
+// Written only with --every-prompt: it speaks up unasked, so the owner chooses it.
+export const PROMPT_HOOK = { event: "UserPromptSubmit", sub: "claude-prompt", timeout: 5 } as const;
 export const MCP_NAME = "lightwell";
 
 const isObj = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -40,6 +39,7 @@ export interface InstallOptions {
   bin: string;
   mcpMode: "cli" | "direct";
   dryRun: boolean;
+  everyPrompt?: boolean;
   claudeBin?: string | null;
   now?: Date;
 }
@@ -74,9 +74,13 @@ export function installClaude(o: InstallOptions): Report {
   const settings = readJson(t.settings);
   const nextSettings: JsonFile = { ...settings, value: structuredClone(settings.value) };
   let createdInSettings: string[] = [];
-  for (const h of HOOKS) {
+  for (const h of o.everyPrompt ? [PROMPT_HOOK, ...HOOKS] : HOOKS) {
     const note = upsertHook(nextSettings.value, { event: h.event, command: `${shellQuote(o.bin)} hook ${h.sub}`, timeout: h.timeout, ...("matcher" in h ? { matcher: h.matcher } : {}) });
     createdInSettings = union(createdInSettings, note.created);
+  }
+  if (!o.everyPrompt) {
+    const created = prev?.files.find((f) => f.path === t.settings)?.created;
+    if (removeHooks(nextSettings.value, { created, marker: ` hook ${PROMPT_HOOK.sub}` }) > 0) report.notes.push("removed the per-prompt hook; taste install claude --every-prompt keeps it");
   }
   const settingsAfter = jsonText(nextSettings);
   const settingsChanged = settings.raw === null || JSON.stringify(settings.value) !== JSON.stringify(nextSettings.value);
@@ -126,7 +130,7 @@ export function installClaude(o: InstallOptions): Report {
   // report and diff
   const diffs: string[] = [];
   if (settingsChanged) {
-    report.changes.push({ file: t.settings, action: settings.exists ? "update" : "create", detail: "hooks UserPromptSubmit and SessionStart" });
+    report.changes.push({ file: t.settings, action: settings.exists ? "update" : "create", detail: o.everyPrompt ? "hooks UserPromptSubmit and SessionStart" : "hook SessionStart" });
     diffs.push(unifiedDiff(settings.raw, settingsAfter, t.settings, t.settings));
   } else report.changes.push({ file: t.settings, action: "unchanged" });
   if (skillChanged) {

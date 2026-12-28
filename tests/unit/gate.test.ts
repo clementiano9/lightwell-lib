@@ -16,14 +16,14 @@ describe("design gate on the labelled prompts", () => {
     expect(labelled.filter((p) => p.design)).toHaveLength(30);
   });
 
-  test("recall >= 0.95 and false positives <= 0.15", () => {
+  test("recall >= 0.95 and false positives <= 0.02", () => {
     const design = labelled.filter((p) => p.design);
     const other = labelled.filter((p) => !p.design);
     const recall = design.filter((p) => gate(p.prompt).fires).length / design.length;
     const fpr = other.filter((p) => gate(p.prompt).fires).length / other.length;
     console.log(`gate recall=${recall.toFixed(3)} fpr=${fpr.toFixed(3)}`);
     expect(recall).toBeGreaterThanOrEqual(0.95);
-    expect(fpr).toBeLessThanOrEqual(0.15);
+    expect(fpr).toBeLessThanOrEqual(0.02);
   });
 });
 

@@ -151,7 +151,7 @@ describe("GET /api/clips", () => {
     expect((await td.get("/api/clips?type=nope")).status).toBe(400);
     expect((await td.get("/api/clips?limit=abc")).status).toBe(400);
     const item = page1.items[0];
-    expect(item.urls).toEqual({ thumb: null, original: null, extra: [] });
+    expect(item.urls).toEqual({ thumb: null, original: null, full: null, extra: [] });
     expect(item.id).toBeTruthy();
   });
 });
@@ -204,7 +204,7 @@ describe("GET and PATCH /api/clips/:uid", () => {
 
   test("daemon-owned and unknown keys are refused, an eighth owner tag is a conflict", async () => {
     const made = await keep({ kind: "text", text: "strict", title: "strict" });
-    for (const body of [{ state: "fixed" }, { uid: "x" }, { palette: ["#000000"] }, { nothing: 1 }]) {
+    for (const body of [{ state: "fixed" }, { uid: "x" }, { palette_by: "owner" }, { nothing: 1 }]) {
       expect((await td.send("PATCH", `/api/clips/${made.uid}`, body)).status).toBe(400);
     }
     expect((await td.send("PATCH", `/api/clips/${made.uid}`, { cloud: "maybe" })).status).toBe(400);

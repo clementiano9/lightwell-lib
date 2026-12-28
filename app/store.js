@@ -8,10 +8,11 @@ export function remember(f) {
 }
 
 // A PATCH answers with the whole frame but leaves empty lists out, so an omitted list means it is now empty.
-const LISTS = ["strips", "tags", "tags_owner", "tags_removed"];
+const LISTS = ["strips", "tags", "tags_owner", "tags_removed", "mood", "palette"];
 export function applyAnswer(f, next) {
   Object.assign(f, next);
   for (const k of LISTS) if (!(k in next)) f[k] = [];
+  for (const k of ["mood_by", "palette_by", "cloud_by", "for", "note"]) if (!(k in next)) delete f[k];
   return f;
 }
 

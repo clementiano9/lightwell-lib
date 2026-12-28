@@ -180,7 +180,7 @@ describe("taste migrate legacy --apply", () => {
     expect(readFileSync(shim(), "utf8")).toContain(appBin());
     expect((await Bun.$`${shim()} list`.text()).trim()).toBe("app:list");
     const settings = readFileSync(join(sb.fakeHome, ".claude", "settings.json"), "utf8");
-    expect(settings).toContain(`${shim()} hook claude-prompt`);
+    expect(settings).toContain(`${shim()} hook claude-session`);
     expect(settings).not.toContain(FAKE_BIN);
     expect(readFileSync(join(sb.fakeHome, ".codex", "hooks.json"), "utf8")).toContain(`${shim()} hook codex-prompt`);
     expect(readJson(join(sb.fakeHome, ".claude.json")).mcpServers.lightwell.command).toBe(shim());
@@ -468,7 +468,7 @@ describe("rollback after the owner's files changed", () => {
     const settings = join(sb.fakeHome, ".claude", "settings.json");
     await migrate("--apply");
     const st = readJson(settings);
-    const hook = st.hooks.UserPromptSubmit.flatMap((g: any) => g.hooks).find((h: any) => h.command.includes("hook claude-prompt"));
+    const hook = st.hooks.SessionStart.flatMap((g: any) => g.hooks).find((h: any) => h.command.includes("hook claude-session"));
     hook.command += " --my-flag";
     hook.timeout = 99;
     writeFileSync(settings, JSON.stringify(st, null, 2) + "\n");
@@ -477,8 +477,8 @@ describe("rollback after the owner's files changed", () => {
     expect(j.merged_files).toContain(settings);
     const text = readFileSync(settings, "utf8");
     expect(text).not.toContain(shim());
-    const now = readJson(settings).hooks.UserPromptSubmit.flatMap((g: any) => g.hooks).find((h: any) => h.command.includes("hook claude-prompt"));
-    expect(now).toMatchObject({ command: `${FAKE_BIN} hook claude-prompt --my-flag`, timeout: 99 });
+    const now = readJson(settings).hooks.SessionStart.flatMap((g: any) => g.hooks).find((h: any) => h.command.includes("hook claude-session"));
+    expect(now).toMatchObject({ command: `${FAKE_BIN} hook claude-session --my-flag`, timeout: 99 });
   });
 
   test("a file nobody touched is still put back byte for byte, in the same run as a merged one", async () => {

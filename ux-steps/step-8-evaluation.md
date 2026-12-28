@@ -223,3 +223,198 @@ Also recommended, below the top 7: H10 lead layout (`app/views.css:134-138`: `--
 | Console errors across all runs | 0 |
 
 Screenshots: `verification/step8-{notes,bare,empty,one,twelve}-<screen>-<width>-<theme>.png`, plus `step8-notes-flow-*` (the three flows), `step8-bare-table-pinned-*` (the designed home), `step8-notes-sweep-edit-1280-light.png`, `step8-twelve-failed-loupe-1280-light.png`, `step8-one-daemon-down-1280-light.png`.
+
+---
+
+## M8, 2026-12-25: review of the wording, and the redesign
+
+Clement: "too much text in the UI looks amateurish even with a very good foundation". This section reviews the build of 2026-12-25 against that, against the requirements in Steps 2 and 3, and against the usual heuristics. It replaces H4 of the first review (a quiet note stays; the lines around it go) and taste call 1 on the no-pins note.
+
+**Method.** One sandbox library of 46 frames with pictures, clips, notes, tags, a voice note and three groups (`scripts/m8/library.ts`). Every screen was photographed at 1440 x 900 and 390 x 844, light and dark (`scripts/m8/shots.mjs`), and every visible string was counted. The redesign was measured the same way in the mock (`scripts/m8/mock-shots.mjs`).
+
+### What was wrong
+
+Eight patterns make almost all of the words. Each has one fix, so no string had to be argued alone.
+
+| # | Pattern | Where | Heuristic | Requirement it works against | Fix |
+|---|---|---|---|---|---|
+| P1 | A block explains itself | almost every block in Settings and setup; the heads of sheets and the sweep | Aesthetic and minimalist design | URD-12, DR-23, Theme 5 | Delete. A line stays only for a consequence. |
+| P2 | One fact twice | date in the bar and the side; "sheets" in the bar and the foot; the tool and time in the list and the sheet; section name as link and title; swatches, mood and tags that repeat each other | Minimalist design | URD-08, EG-03 | Keep the one next to the thing. |
+| P3 | The machine speaks as the owner, on every block | "I keep the link, a thumbnail ...", "I get ten frames ..." | Match with the real world | DR-24, EG-05, Theme 1 | First person only in empty states and setup titles. His own notes are then the only voice on the screen. |
+| P4 | Editing is always on show | image page: "not in this group", "add to a group", "add a tag", a cross on each tag; group: rename, move up, move down; sweep: 30 radio buttons | Recognition over recall, applied without restraint | Theme 4. URD-10 asks for the opposite of hiding: that he can see and correct structure | Remove the words, not the controls: crosses and a plus in place, fields only when asked for. Keep is the rest state of the sweep. The first fix here, "rest and edit modes", was withdrawn on 2026-12-25, because it added a step to every correction. |
+| P5 | Metadata and reassurance nobody asked for | "processed on this Mac", "link and thumbnail kept", library paths, "ok" lines, hex codes, type | Visibility of status, over-applied | URD-12, EG-07 | Say it when it is not so. Working as normal is silent. |
+| P6 | Controls spelled out | nine words for two sliders; "back to the table"; "open"; "open the month" three times | Minimalist design | DR-23 | Icon with a tip, or the thing itself is the control. |
+| P7 | Pictures too small to carry the page | rows 132 px high; the right half beside the lead is empty | Minimalist design | URD-06, URD-08, DR-23 | 204 px rows, full width, lead and Fresh as one block. |
+| P8 | Machine reasons read as sentences | "Matches the words warm and wordmark; pinned in type that carries a page." | Match with the real world | DR-17 | The words only, on hover and focus. On the sheet the reason stays, because it is what the sheet is for (URD-22). |
+
+### Visible words per screen
+
+1440 x 900, everything on the page, his own words included. Both builds were measured on the same library with `scripts/m8/shots.mjs`; the strings are in `verification/m8-before-words.json` and `m8-after-words.json`.
+
+| Screen | Before | After |
+|---|---|---|
+| Table | 61 | 26 |
+| Image page, picture | 64 | 39 |
+| Image page, clip | 59 | 27 |
+| Image page, details open | 101 | 49 |
+| Search | 32 | 17 |
+| Search, nothing found | 24 | 11 |
+| Deep | 58 | 21 |
+| Group | 73 | 21 |
+| Sheets | 177 | 119, mostly the reason for each of five entries |
+| Sweep | 155 | 16 |
+| Settings | 765 over six screens | 155 on one page, of which 54 are three real problems the checks found |
+| Setup, all steps | 300 over five | 141 |
+
+The picture page also carries more than the old one: a title, a context line and a project.
+
+### Judged on a library like a real one
+
+`scripts/m8/library-real.mjs` makes 525 frames: mostly tall phone screenshots, three notes, no pinned group, eight automatic groups. Table, Deep and search were judged with it at 1440 and 390 px, and the opening with 0, 1, 2 and 9 fresh frames, a tall and a wide lead, and a lead with and without a note (`scripts/m8/real-shots.mjs`). Two changes came from it: taller rows for tall pictures, and one or two last fresh frames join the lead's row and do not hang alone.
+
+### Text inventory
+
+Jobs: N name, V value, S state, A action, E explanation, R reassurance, I instruction. "Same" means the reason in the pattern named.
+
+**Bar, every screen**
+
+| String | Job | Verdict | Reason |
+|---|---|---|---|
+| Lightwell | N | keep | Home, and the only brand on the screen |
+| find by mood, colour, words or source | I | "search" | P1. Any phrasing works, so nothing needs teaching (DR-20). The full phrase stays as the accessible description. |
+| colour, warm, cool, light, dusk, noon | N, V | icon; two names inside its panel, ends as swatches | P6. A colour says warm better than "warm". |
+| sheets, settings | N | keep, add "deep" | Places need words. |
+
+**Table**
+
+| String | Job | Verdict | Reason |
+|---|---|---|---|
+| from the shelf, just developed, the first one | N | accessible name | P1; position and size say it is the lead (LS-01). |
+| his note | V | keep, as the lead's heading | DR-24, EG-05 |
+| saved while playing ... | V | on the image page; on the Table only when there is no note | P2, DR-24 |
+| date, mood words, swatches | V | image page | P5 |
+| open | A | delete; the picture opens | P6 |
+| put back | A | icon on hover and focus; icon and word on touch | P4 |
+| fresh, group names | N | keep | They name a place. |
+| earlier ones are in Deep | E | delete | P2 |
+| why, tags, rename, regroup, unpin (hover) | V, A | why and pin stay on hover; the rest move to the group | P4, DR-17 |
+| Everything I've kept is in Deep ... | E | delete; the pin icon shows | P1 |
+| deep, this week's sweep is laid out, sheets | A | delete; sweep link on sweep day only | P2, DR-23 |
+| latent frame's domain, couldn't develop | S | keep | DR-09 |
+
+**Image page**
+
+| String | Job | Verdict | Reason |
+|---|---|---|---|
+| back to the table | A | chevron and "table" | P6 |
+| kept 14 Nov | V | "14 Nov" in the line under the name | P2 |
+| grainy · warm | V | keep, as words that can be edited | DR-17, plan 13.2 |
+| why here: ... | E | on hover, focus and click of the group name | P8, DR-17 |
+| not in this group, not in a group yet, crosses, add to a group, add a tag | A, S | crosses stay, 24 px; the words become a plus at the end of each line | P4, URD-10 |
+| tags | V | keep, with a border and a cross | A border means you can change this. "No box" cited URD-10, which says nothing about boxes; withdrawn 2026-12-25 |
+| add a line | A | keep | EG-05, URD-14: the one invitation on the page |
+| about this frame | N | "details" | P6 |
+| source, link and thumbnail kept, get full media | N, R, A | site under the name; "keep the video" on the picture | P5, DR-14: the rights line appears on click |
+| file, path, copy path | N, V, A | in details | EG-07 |
+| processing, cloud: off, processed on this Mac | S, R | nothing at rest; "sent to Claude" outside details when it is so | P5, DR-13 |
+| handed out, tool, date, task | V | in details, tool and date as one link | P2; the task is on the sheet |
+| let go | A | keep as a word | Destructive, so never an icon alone |
+
+**Deep and search**
+
+| String | Job | Verdict | Reason |
+|---|---|---|---|
+| this week's sweep | A | "sweep" with its icon | P6 |
+| groups not on the table | N | delete; the pin icon says it | P1 |
+| why line under a group | E | hover and focus | P8 |
+| pin to the table | A | icon, always visible here | P6 |
+| December 2026, open the month | N, A | "December", which opens it; the year only when it is not this one | P2 |
+| closest, groups that match, (on the table) | N, S | delete; group name in the voice face with a chevron | P1 |
+| keep as a group | A | "keep as group", with icon | A rare action with a result, so it keeps words |
+| I don't have anything I called that. | S | "Nothing like that yet." | P3 |
+| all, pictures, clips, words, voice | V | new | Plan 13.2, DR-20 |
+
+**Group**
+
+| String | Job | Verdict | Reason |
+|---|---|---|---|
+| move up, move down, unpin | A | icons | P6 |
+| rename | A | a click on the name | P4 |
+| name, why, intro | N, V | keep | DR-24 |
+| why here, style guide, palette, mood, all of it | N | delete; swatches and words need no label | P1 |
+| tags line | V | delete | P2, it repeats the why |
+| hex codes | V | on hover, focus; click copies | P5 |
+| add a line about this group | A | a plus beside the reason while the line is missing | P4 |
+| export a page of this group: copy the command | E, A | details, "export" with the copy icon | P1 |
+
+**Sheets**
+
+| String | Job | Verdict | Reason |
+|---|---|---|---|
+| Sheets, what each AI was handed | N, E | delete | P2, P1 |
+| today, tool and time, task | N, V | keep in the list | URD-26 |
+| stamp line | S | keep word for word | DR-30, EG-09 |
+| tool and date under the task | V | narrow window only | P2 |
+| 1, image · vivid · warm | V | delete | P5; order is the rank |
+| name, reason | V | keep | URD-22 |
+| used, not this | A | icons with tips; the pressed one stays visible | P6, DR-17 |
+| what the model received | N | "exact text" | P6 |
+
+**Sweep**
+
+| String | Job | Verdict | Reason |
+|---|---|---|---|
+| this week's sweep | N | keep | Names the visit |
+| Ten or fewer, then I'm done. | R | delete | P1; ten pictures on one page show it |
+| Anything I don't touch stays. | R | keep | It is the consequence (URD-13), and the reason he can stop |
+| title, date | V | accessible name | P5 |
+| keep K, let go L, regroup R | A | two icons with tips; "let go" is written on the print when chosen | P4, DR-09 |
+| done, back to deep | A | "done", "deep" | P6 |
+
+**Settings**
+
+| String | Job | Verdict | Reason |
+|---|---|---|---|
+| back to the table, Settings, section list | A, N | delete; one page, the bar marks the place | P2 |
+| every description paragraph | E, R | delete, with two exceptions below | P1, P3 |
+| Everything is processed on this Mac by default ... Never the original file. | E | "Send to Claude: never, when I choose, every new picture and clip" and "A small copy, or one still of a clip, with its title, tags and mood, and the tag words I use." | DR-13. The choice says when, the line says what. The review found that a picture with no small copy was sent as the original. The code now waits for the small copy, so the original never leaves. |
+| What AI tools receive ... | E | delete; Sheets shows the exact text | URD-26 |
+| Full media ... | E | delete; it is said when he asks | DR-14 |
+| Move the original to the Trash, 33 words | E | "Originals: stay, go to the Trash" and one line while it is on | A file moves, so it is said |
+| Shows the exact files before anything is written ..., four times | R | delete; the installer shows them | P1 |
+| install commands | V | copy icon | P6 |
+| paths | V | shortened with ~, once each | EG-07 |
+| config keys for the sweep | I | "Sundays", "gone after 30 days" | P5 |
+| ok lines in Checks | R | "all good" | P5 |
+| look lines in Checks | S | keep in full | DR-09 |
+
+**Setup, empty states:** see `step-6-wireframes.md` M8.8. One sentence each, one action each (EG-05, URD-15).
+
+### Where this overrules earlier decisions
+
+| Earlier | Why it was written | Why it changes |
+|---|---|---|
+| Owner's voice on every surface (DR-24, Step 7 microcopy) | A silent library feels lonely (URD-14) | The voice became the machine's. His notes and names now carry it. DR-24 stands for those and for empty states. |
+| Empty states that explain | "Invite rather than instruct" | They did both. The invitation stays. |
+| Slider labels always visible (2026-10-05) | The sliders were not found | One icon in the bar, a name in the tip, a mark while set. **Risk:** they may be missed again. If he does not find them in the first week, the word "colour" goes next to the icon. |
+| "On this Mac" always on show | DR-13 asks for a visible indicator | DR-13 asks for one when a cloud model is used. Showing it only then makes it mean something. |
+| Nothing moves on the Table | URD-12, serenity | He asked for clips to play. Muted, four at most, one control for all, still after two minutes. |
+
+### The mock against the critic's question
+
+*Does anything still read as a form, a manual or a dashboard?*
+
+| Screen | Answer |
+|---|---|
+| Table | No. Six interface words above the fold beside the lead's note. |
+| Image page | No. There is no edit mode since 2026-12-25; one field opens at a time, where its answer will stand. |
+| Search | No. |
+| Settings | It is a list of settings, and reads as one: 101 words, one explanation. The three "not connected" lines are the weakest part; when no other AI tool is installed on this Mac they should not be listed. |
+
+Changed while looking: search results hung short on the right edge, so the last row now closes the gap; the matching group had a line of its own that pushed the pictures down, so it moved into the bar row; Settings actions stood 400 px from their values, so they moved beside them; put back looked like delete (a cross), so it became the drawer.
+
+### Checks on the mock
+
+`scripts/m8/mock-states.mjs`, 20 of 20 pass: at most four clips; the image page goes on from the same moment and the Table holds still behind it; focus returns; one control holds all and is remembered; faded clips stop; reduced motion starts still, also under the pointer, and plays when asked; no serious or critical axe finding on five screens in both themes. No sideways scroll at 390.
+
+**Proven in the build** (`tests/ui/clips.test.mjs`, Chrome on an M1): H.264 mp4 and mov, HEVC mov, VP9 webm and a 3840 x 2160 clip play; at most four at once, two on a narrow window; the 4 second and 30 second rules; hidden tab, image page and drawer stop them. **Not tested:** WebKit, which is not installed here, and mkv.

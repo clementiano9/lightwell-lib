@@ -1,18 +1,23 @@
 import { patch } from "../api.js";
-import { announce, clear, h, icon, say } from "../dom.js";
+import { announce, clear, h, say } from "../dom.js";
 import { applyAnswer, remember } from "../store.js";
+import { adder, cross, focusLine } from "./add.js";
 
 const MAX = 7;
 
-// Tags: seven at most. Owner tags are sticky; the eighth owner tag is refused in place.
+// Tags: seven at most, each in a border because each can go. The reason for one shows on hover, focus and click. Owner tags are sticky and have the stronger border.
 export function tagsBlock(f, { onChange } = {}) {
   let cur = f;
-  const wrap = h("div", { class: "tags-block" });
-  const chips = h("div", { class: "tags", role: "list", "aria-label": "Tags" });
-  const input = h("input", { type: "text", class: "tag-input", placeholder: "add a tag", "aria-label": "Add a tag", maxlength: "40", autocomplete: "off", spellcheck: "false" });
   const err = h("span", { class: "tag-error", role: "status", dataset: { tagError: "" } });
-  const row = h("div", { class: "tag-add" }, input, err);
-  wrap.append(chips, row);
+  const chips = h("div", { class: "chip-set tags", role: "list", "aria-label": "Tags" });
+  const add = adder("tag", "Add a tag", { class: "tag-input", placeholder: "tag", maxlength: "40", oninput: () => (err.textContent = ""), onclear: () => (err.textContent = ""), submit: (v, input) => {
+    const t = v.toLowerCase().replace(/\s+/g, " ");
+    const own = cur.tags_owner ?? [];
+    if (own.length >= MAX && !own.includes(t)) return refuse("seven at most");
+    input.value = "";
+    change({ tags_add: [t] });
+  } });
+  const wrap = h("div", { class: "chip-set tags-block", dataset: { line: "tag" } }, [chips, ...add, err]);
 
   const refuse = (msg) => {
     err.textContent = msg;
@@ -22,50 +27,39 @@ export function tagsBlock(f, { onChange } = {}) {
   const draw = () => {
     clear(chips);
     const owner = new Set(cur.tags_owner ?? []);
-    for (const t of cur.tags ?? []) {
+    (cur.tags ?? []).forEach((t, i) => {
+      const why = cur.tags_why?.[t] ?? (owner.has(t) ? "my own tag" : "");
       chips.append(
-        h("span", { class: `tag${owner.has(t) ? " is-owner" : ""}`, role: "listitem", dataset: { tag: t }, title: (cur.tags_why?.[t] ?? (owner.has(t) ? "my tag" : "")) || null }, [
-          h("span", { class: "tag-text" }, t),
-          h("button", { type: "button", class: "tag-x", "aria-label": `remove tag ${t}`, onclick: () => change({ tags_remove: [t] }) }, icon("not")),
+        h("span", { class: `chip tag${owner.has(t) ? " is-owner" : ""}`, role: "listitem", dataset: { tag: t } }, [
+          why
+            ? h("button", { type: "button", class: "tag-text", "aria-description": why, dataset: { tip: why, tipClick: "" } }, t)
+            : h("span", { class: "tag-text" }, t),
+          cross(`Remove tag ${t}`, async () => {
+            if (!(await change({ tags_remove: [t] }))) return;
+            focusLine(wrap.parentElement, "tag", i);
+            say(`Removed ${t}.`, { action: "undo", ms: 10_000, onaction: () => change({ tags_add: [t] }) });
+          }, { class: "tag-x" }),
         ]),
       );
-    }
+    });
   };
 
   async function change(body) {
     err.textContent = "";
     try {
       const next = await patch(`/api/clips/${encodeURIComponent(cur.uid)}`, body);
-      cur = applyAnswer({ ...cur }, next);
+      cur = applyAnswer(cur, next);
       remember(cur);
       draw();
       onChange?.(cur);
+      return true;
     } catch (e) {
       if (e.status === 409) refuse("seven at most");
       else say(e.message, { assertive: true });
+      return false;
     }
   }
 
-  input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      const t = input.value.trim().toLowerCase().replace(/\s+/g, " ");
-      if (!t) return;
-      if ((cur.tags_owner ?? []).length >= MAX && !(cur.tags_owner ?? []).includes(t)) {
-        refuse("seven at most");
-        return;
-      }
-      input.value = "";
-      change({ tags_add: [t] });
-    } else if (e.key === "Escape" && input.value) {
-      input.value = "";
-      err.textContent = "";
-      e.stopPropagation();
-    }
-  });
-  input.addEventListener("input", () => {
-    if (err.textContent) err.textContent = "";
-  });
   draw();
   return wrap;
 }

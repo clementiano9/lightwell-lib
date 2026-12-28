@@ -18,6 +18,8 @@ export function monthKey(iso) {
   return d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}` : "0000-00";
 }
 
+export const monthLabel = (key, now = new Date()) => (Number(key.slice(0, 4)) === now.getFullYear() ? MONTHS[Number(key.slice(5)) - 1] ?? "" : monthName(key));
+
 export const monthName = (key) => `${MONTHS[Number(key.slice(5)) - 1] ?? ""} ${key.slice(0, 4)}`;
 
 export function clock(iso) {
@@ -42,7 +44,7 @@ export const isFresh = (f) => f.state === "latent" || f.state === "developing";
 
 // Screen-reader name of a frame (step 6 B5): never relies on the finish alone.
 export function frameName(f, { dimmed = false } = {}) {
-  const parts = [f.title || "untitled", f.type];
+  const parts = [f.title || "untitled", f.type === "video" ? "clip" : f.type];
   if (f.mood?.length) parts.push(f.mood.join(" and "));
   parts.push(`kept ${shortDate(f.captured_at)}`);
   let s = parts.join(", ");
@@ -51,6 +53,19 @@ export function frameName(f, { dimmed = false } = {}) {
   if (f.cloud === "sent") s += ", sent out";
   if (dimmed) s += ", faded by the colour and light sliders";
   return s;
+}
+
+// Where it was kept from. Chrome writes "<page title> · <address>"; everything else writes plain words.
+export function contextOf(f) {
+  const raw = (f.source?.context ?? "").trim();
+  const m = /^(.*?)(?:^|\s·\s)((?:https?:\/\/)?[^\s/·]+\.[^\s·]+)$/.exec(raw);
+  if (!m) return { text: raw, href: null };
+  try {
+    const url = new URL(/^https?:/.test(m[2]) ? m[2] : `https:${"//"}${m[2]}`);
+    return { text: m[1].trim() || url.host.replace(/^www\./, ""), href: url.href };
+  } catch {
+    return { text: raw, href: null };
+  }
 }
 
 export const kept = (f) => `kept ${shortDate(f.captured_at)}`;

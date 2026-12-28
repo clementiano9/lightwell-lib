@@ -3,7 +3,7 @@
 // <style> elements and style attributes but not property assignment.
 
 export function renderMark(spec) {
-  const HOLD_MS = 1600;
+  const HOLD_MS = 6000; // long enough to decide on a line
   const prior = document.getElementById("lightwell-mark");
   if (prior) prior.remove();
 

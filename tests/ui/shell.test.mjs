@@ -108,7 +108,7 @@ describe("shell, router, auth", () => {
     assert.deepEqual(steps, ["folder", "first keep", "AI tools", "bring in", "done"]);
     const link = page.locator("[data-act=open-checklist]");
     assert.equal(await link.getAttribute("href"), "lightwell://setup");
-    assert.equal((await link.innerText()).trim(), "Open the checklist");
+    assert.equal((await link.innerText()).trim(), "open the checklist");
     assert.equal(await page.locator("[data-tool]").count(), 4);
     assert.equal(await page.locator("[data-view=setup] .cmd").count(), 0, "no install commands to copy");
     const text = await page.locator("[data-view=setup]").innerText();

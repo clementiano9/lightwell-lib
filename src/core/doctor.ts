@@ -11,10 +11,12 @@ import { EXIT } from "./errors.ts";
 import { parseFrameText } from "./frame.ts";
 import { writeDerived } from "./derived.ts";
 import { renderIndex } from "./index-md.ts";
+import { retentionDays } from "./letgo.ts";
 import { listFrameFiles } from "./library.ts";
 import { readEvents } from "../events.ts";
 import { configPath, dbPath as cachePath, expandTilde, framesDir, isInside, tokenPath, type Paths } from "./paths.ts";
 import { anthropicApiKey } from "./secrets.ts";
+import { hasWantedVectors, wantsVectors } from "./vector-need.ts";
 import { formatIssues, validateFrame, type Issue } from "./schema.ts";
 import { probeTools, type ToolInfo } from "./tools.ts";
 
@@ -133,6 +135,13 @@ function checkLocalBin(env: Env, home?: string): { dir: string | null; shim: boo
   return { dir, shim, on_path, hint: shim && !on_path ? `export PATH="$HOME/.local/bin:$PATH"` : null };
 }
 
+function vectorCounts(db: Database | null, frames: ReadonlyArray<{ fm: Record<string, any> }>): { have: number; want: number } {
+  const kinds = new Map<string, Set<string>>();
+  if (db) for (const r of db.query("SELECT uid, kind FROM vectors").all() as Array<{ uid: string; kind: string }>) kinds.set(r.uid, (kinds.get(r.uid) ?? new Set<string>()).add(r.kind));
+  const wanted = frames.filter((f) => wantsVectors(f.fm));
+  return { have: wanted.filter((f) => hasWantedVectors(f.fm, kinds.get(String(f.fm.uid)))).length, want: wanted.length };
+}
+
 function safeOpen(file: string): Database | null {
   try {
     return new Database(file, { readonly: true });
@@ -236,8 +245,10 @@ export async function runDoctor(paths: Paths, opts: { fix?: boolean; home?: stri
   const db = existsSync(cachePath(paths)) ? safeOpen(cachePath(paths)) : null;
   let cache: { exists: boolean; rows: number | null; consistent: boolean | null } = { exists: false, rows: null, consistent: null };
   let indexMd = "unknown";
+  let vectors = vectorCounts(null, valid);
   if (db) {
     try {
+      vectors = vectorCounts(db, valid);
       const rows = (db.query("SELECT count(*) AS n FROM frames").get() as { n: number }).n;
       cache = { exists: true, rows, consistent: rows === valid.length };
       if (!cache.consistent) warnings.push(`the cache lists ${rows} frames but the library has ${valid.length} valid ones; run taste reindex`);
@@ -257,6 +268,12 @@ export async function runDoctor(paths: Paths, opts: { fix?: boolean; home?: stri
   } else if (valid.length) {
     warnings.push("no cache yet; it is built by the next search, list or reindex");
   }
+
+  if (vectors.want && vectors.have / vectors.want < 0.9) warnings.push(`${vectors.want - vectors.have} of ${vectors.want} frames lack a search vector; the daemon restores them in the background`);
+  const cloudCalls = readEvents(paths).filter((e) => e.e === "net" && e.stage === "cloud");
+  const counted = cloudCalls.reduce((n, e) => n + (Number(e.count) || 0), 0);
+  // Calls through the claude CLI were not counted before, and every returned frame was sent at least once.
+  const sent = { total: Math.max(counted, valid.filter((f) => f.fm.cloud === "returned").length), last_at: cloudCalls.map((e) => e.t).sort().at(-1) ?? null };
 
   const fixed: string[] = [];
   if (opts.fix && libraryExists && pathsOk) {
@@ -286,11 +303,13 @@ export async function runDoctor(paths: Paths, opts: { fix?: boolean; home?: stri
     app_dir: await appDir(),
     local_bin: localBin,
     shim,
-    config: { exists: cfg.exists, valid: cfg.error === null, path: configPath(paths), cloud: { ...cfg.config.cloud, has_key: (await anthropicApiKey(process.env)) !== null }, capture: cfg.config.capture },
+    config: { exists: cfg.exists, valid: cfg.error === null, path: configPath(paths), cloud: { ...cfg.config.cloud, has_key: (await anthropicApiKey(process.env)) !== null }, capture: cfg.config.capture, sweep_weekday: cfg.config.sweep_weekday, letgo_days: retentionDays(paths), hotkey: cfg.config.hotkeys.region },
     token: tokenInfo,
     library: { exists: libraryExists, frames: valid.length + invalid.length, valid: valid.length, invalid },
     cache,
     index_md: indexMd,
+    sent,
+    vectors,
     warnings,
     errors,
     fixed,

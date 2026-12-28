@@ -67,7 +67,7 @@ async function main(): Promise<void> {
   const descMax = Math.max(...tools.map((t) => (t.description ?? "").length));
   check("desc_max", descMax < 2048, String(descMax));
   const instructions = client.getInstructions() ?? "";
-  check("instructions", instructions === INSTRUCTIONS && instructions.length === 491, String(instructions.length));
+  check("instructions", instructions === INSTRUCTIONS && instructions.length <= 491, String(instructions.length));
 
   const search = await client.callTool({ name: "search_references", arguments: { query: "warm dusk grainy poster", limit: 6 } });
   const text = (search.content as Array<{ type: string; text: string }>)[0]?.text ?? "";

@@ -119,6 +119,71 @@ describe("auto strips", () => {
     expect(found.map(titleOf)).toEqual(["other and special"]);
   });
 
+  test("a cut after 20 more frames keeps every group that still qualifies, with its place and name", () => {
+    const paths = pathsOf(sb);
+    cluster(paths, "ca", ["dusk", "grain"], 4);
+    cluster(paths, "cb", ["rose", "card"], 4);
+    const db = open(paths);
+    try {
+      cutStrips(db, paths, NOW);
+      updateStrip(paths, "dusk-and-grain", { title: "Evenings" });
+      const before = readStrip(paths, "dusk-and-grain")!.fm;
+      // Stronger pairs than the old ones, enough of them to take every place in a fresh cut.
+      for (let i = 0; i < 10; i++) cluster(paths, `n${i}`, [`aa${i}`, `bb${i}`], 6);
+      syncCache(db, paths);
+      const report = cutStrips(db, paths, NOW);
+      expect(report.retired).toEqual([]);
+      expect(report.created).toHaveLength(MAX_AUTO_STRIPS - 2);
+      const after = readStrip(paths, "dusk-and-grain")!.fm;
+      expect([after.title, after.order]).toEqual(["Evenings", before.order]);
+    } finally {
+      db.close();
+    }
+  });
+
+  test("a group is retired under four fitting frames, unless it is switched off for the cloud", () => {
+    const paths = pathsOf(sb);
+    const a = cluster(paths, "ca", ["dusk", "grain"], 4);
+    const b = cluster(paths, "cb", ["rose", "card"], 4);
+    const db = open(paths);
+    try {
+      cutStrips(db, paths, NOW);
+      updateStrip(paths, "card-and-rose", { cloud: "off" });
+      // The library stops using one term of each pair.
+      for (const f of [a[0]!, b[0]!]) updateFrameFile(f.file, (doc) => void (doc.fm.tags = ["other"]));
+      syncCache(db, paths);
+      expect(cutStrips(db, paths, NOW).retired).toEqual(["dusk-and-grain"]);
+      expect(fmOf(a[1]!).strips).toBeUndefined();
+      expect(readStrip(paths, "card-and-rose")!.fm.cloud).toBe("off");
+      expect(fmOf(b[0]!).strips).toEqual(["card-and-rose"]);
+    } finally {
+      db.close();
+    }
+  });
+
+  test("the palette counts frames, keeps two neutrals at most, and type comes from typography tags", () => {
+    const frames = [
+      { palette: ["#ffffff", "#111111", "#808080", "#d12f2f"], weight: 1 },
+      { palette: ["#ffffff", "#111111", "#808080", "#d12f2f"], weight: 1 },
+      { palette: ["#f5f5f5", "#00aa00"], weight: 1 },
+      { palette: ["#ffffff"], weight: 1 },
+    ];
+    expect(clusterPalette(frames)).toEqual(["#ffffff", "#111111", "#d12f2f"]);
+    // A colour in many frames comes before a louder one in few; strength only breaks a tie.
+    const quiet = Array.from({ length: 5 }, () => ({ palette: ["#5b7285"], weight: 1 }));
+    const loud = Array.from({ length: 2 }, () => ({ palette: ["#ff3300", "#b06a8c"], weight: 1 }));
+    expect(clusterPalette([...quiet, ...loud], 2)).toEqual(["#5b7285", "#ff3300"]);
+
+    const paths = pathsOf(sb);
+    seedFrame(paths, { title: "Tagged", fm: { tags: ["condensed", "light"] } });
+    const db = open(paths);
+    try {
+      expect(computePatch(db, { now: NOW }).type).toBe("condensed");
+    } finally {
+      db.close();
+    }
+  });
+
   test("fixer is the three most shared terms", () => {
     expect(fixerFor([["a", "b", "c", "x"], ["a", "b", "c", "y"], ["a", "b", "d"], ["a", "c", "d"]])).toBe("a, b, c");
   });
@@ -391,6 +456,7 @@ describe("PATCH.md", () => {
     seedFrame(paths, { title: "Plain", fm: { palette: ["#0000ff"], mood: ["cool", "clean"] } });
     const db = open(paths);
     try {
+      // Both count, and the noted one leads although the other colour is stronger.
       expect(computePatch(db, { now: NOW }).palette).toEqual(["#d9a066", "#0000ff"]);
       expect(computePatch(db, { now: NOW }).mood).toEqual(["soft", "warm", "clean", "cool"]);
       seedFrame(paths, { title: "Used", fm: { palette: ["#00aa00"], mood: ["muted", "soft"], feedback: { used: 1, not_this: 0, last: null } } });
@@ -402,7 +468,7 @@ describe("PATCH.md", () => {
   });
 
   test("pure helpers: similar colours merge, weights double, lighting words are not typefaces", () => {
-    expect(clusterPalette([{ palette: ["#d9a066", "#2a1f2e"], weight: 2 }, { palette: ["#d8a068"], weight: 1 }])).toEqual(["#d9a066", "#2a1f2e"]);
+    expect(clusterPalette([{ palette: ["#d9a066", "#2a1f2e"], weight: 2 }, { palette: ["#d8a068"], weight: 1 }])).toEqual(["#2a1f2e", "#d9a066"]);
     expect(clusterPalette([{ palette: ["#ff0000"], weight: 1 }, { palette: ["#0000ff"], weight: 2 }])).toEqual(["#0000ff", "#ff0000"]);
     expect(clusterPalette([{ palette: ["#111111", "#222222", "#333333", "#444444", "#555555", "#666666", "#ff0000", "#00ff00"], weight: 1 }], 3)).toHaveLength(3);
     expect(typePhrases(["Soft dusk light, warm gradient.", "Condensed light sans; huge numbers"], [])).toEqual(["condensed light sans"]);
@@ -455,11 +521,14 @@ describe("PATCH.md", () => {
     seedFrame(paths, { title: "Plain two", fm: { palette: ["#ff0000"], mood: ["vivid", "bright"] } });
     seedFrame(paths, { title: "Used", fm: { palette: ["#0000ff"], mood: ["cool", "clean"], feedback: { used: 1, not_this: 0, last: null } } });
     seedFrame(paths, { title: "Pinned", fm: { palette: ["#00aa00"], mood: ["muted", "soft"], strips: ["fav"] } });
+    seedFrame(paths, { title: "Also blue", fm: { palette: ["#0000ff"] } });
+    seedFrame(paths, { title: "Also green", fm: { palette: ["#00aa00"] } });
     createStrip(paths, { title: "Fav", pinned: true }, NOW);
     const db = open(paths);
     try {
       const p = computePatch(db, { now: NOW });
-      expect(p.palette.slice(0, 3).sort()).toEqual(["#00aa00", "#0000ff", "#ff0000"].sort());
+      // Green reaches as many frames as red; only the pinned frame counting double puts it ahead.
+      expect(p.palette).toEqual(["#0000ff", "#00aa00", "#ff0000"]);
       expect(computePatch(db, { strip: "fav", now: NOW }).palette).toEqual(["#00aa00"]);
       expect(computePatch(db, { strip: "fav", now: NOW }).from).toBe("group fav; updated 2026-10-01");
     } finally {

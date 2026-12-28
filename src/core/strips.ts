@@ -145,7 +145,15 @@ function removeSlug(paths: Paths, rel: string, slug: string): void {
   });
 }
 
-// Cuts auto strips from tag and mood pairs. Owner strips are never touched; a pinned strip never loses a member.
+// The two terms an automatic group was cut from; a group without a rule still says them in its title.
+function ruleTerms(fm: FM): string[] {
+  const rule = (fm.rule ?? {}) as { tags_any?: unknown; mood_any?: unknown };
+  const terms = [rule.tags_any, rule.mood_any].flatMap((v) => (Array.isArray(v) ? (v as string[]) : []));
+  return terms.length ? terms : String(fm.title ?? "").split(" and ");
+}
+
+// Cuts auto strips from tag and mood pairs. A group stays where it is, under its name, while four frames still fit its rule, and
+// new groups only fill free places. Owner strips are never touched; a pinned strip never loses a member.
 export function cutStrips(db: Database, paths: Paths, now = new Date()): CutReport {
   const every = db.query("SELECT uid, path, tags, mood, strips, tags_owner, not_this FROM frames").all() as FrameRow[];
   const frames = every.filter((f) => !steeredAway(f));
@@ -162,6 +170,8 @@ export function cutStrips(db: Database, paths: Paths, now = new Date()): CutRepo
   const owner = ownerTerms(db);
   // A term belongs to `tags_any` when most members carry it as a tag, otherwise to `mood_any`.
   const asTag = (term: string, members: readonly string[]): boolean => members.filter((u) => parseList(byUid.get(u)!.tags).includes(term)).length * 2 >= members.length;
+  const fixerOf = (members: readonly string[], terms: readonly string[]): string =>
+    fixerFor(members.map((u) => termsOf.get(u)!), { exclude: new Set(terms), owner, light: lightTerms }) || terms.join(", ");
 
   const existing = new Map<string, { fm: FM; body: string }>();
   for (const name of listStripFiles(paths)) {
@@ -169,57 +179,62 @@ export function cutStrips(db: Database, paths: Paths, now = new Date()): CutRepo
     const s = readStrip(paths, slug);
     if (s) existing.set(slug, s);
   }
-  const pinnedAuto = [...existing.values()].filter((s) => s.fm.by === "auto" && s.fm.pinned === true).length;
-  const candidates = findCandidates(
-    frames.map((f) => ({ uid: f.uid, terms: termsOf.get(f.uid)!, light: lightOf.get(f.uid)! })),
-    { max: MAX_AUTO_STRIPS + pinnedAuto },
-  );
 
   mkdirSync(stripsDir(paths), { recursive: true });
   const report: CutReport = { created: [], updated: [], retired: [] };
-  const kept = new Set<string>();
-  let unpinnedAccepted = 0;
+  const taken: Array<Set<string>> = [];
+  let unpinned = 0;
 
-  for (const c of candidates) {
-    const title = titleOf(c);
-    const slug = slugify(title, 40);
-    const have = existing.get(slug);
-    if (have && have.fm.by !== "auto") continue;
-    const isPinned = have?.fm.pinned === true;
-    if (!isPinned && unpinnedAccepted >= MAX_AUTO_STRIPS) continue;
-    if (!isPinned) unpinnedAccepted++;
-    kept.add(slug);
-
-    const fixer = fixerFor(
-      c.members.map((u) => termsOf.get(u)!),
-      { exclude: new Set(c.terms), owner, light: lightTerms },
-    ) || c.terms.join(", ");
-    const rule = { tags_any: c.terms.filter((t) => asTag(t, c.members)), mood_any: c.terms.filter((t) => !asTag(t, c.members)) };
-    if (have) {
-      if (have.fm.title !== title || have.fm.fixer !== fixer) {
-        writeStripFile(paths, { ...have.fm, title, fixer, rule }, have.body);
-        report.updated.push(slug);
-      }
-    } else {
-      const order = Math.max(-1, ...[...existing.values()].map((s) => Number(s.fm.order) || 0)) + 1 + report.created.length;
-      const fm: FM = { lightwell: 1, slug, title, pinned: false, order, by: "auto", fixer, rule, created_at: isoLocal(now) };
-      if (writeFileExclusive(stripPath(paths, slug), stringifyDoc(fm, "", STRIP_KEY_ORDER))) report.created.push(slug);
-    }
-    const members = new Set(c.members);
+  const assign = (slug: string, members: ReadonlySet<string>, keepOthers: boolean): void => {
     for (const uid of members) {
       const row = byUid.get(uid)!;
       if (!parseList(row.strips).includes(slug)) applyDaemonPatch(join(paths.library, row.path), { strips: [slug] });
     }
-    if (!isPinned) {
-      for (const row of every) if (!members.has(row.uid) && parseList(row.strips).includes(slug)) removeSlug(paths, row.path, slug);
-    }
-  }
+    if (keepOthers) return;
+    for (const row of every) if (!members.has(row.uid) && parseList(row.strips).includes(slug)) removeSlug(paths, row.path, slug);
+  };
 
   for (const [slug, s] of existing) {
-    if (s.fm.by !== "auto" || s.fm.pinned === true || kept.has(slug)) continue;
-    for (const row of every) if (parseList(row.strips).includes(slug)) removeSlug(paths, row.path, slug);
-    rmSync(stripPath(paths, slug), { force: true });
-    report.retired.push(slug);
+    if (s.fm.by !== "auto") continue;
+    const terms = ruleTerms(s.fm);
+    const fit = frames.filter((f) => terms.every((t) => termsOf.get(f.uid)!.includes(t))).map((f) => f.uid);
+    // A group switched off for the cloud keeps its members too: losing one, or the file, would let it be sent.
+    const held = s.fm.pinned === true || s.fm.cloud === "off";
+    if (!held && fit.length < MIN_MEMBERS) {
+      for (const row of every) if (parseList(row.strips).includes(slug)) removeSlug(paths, row.path, slug);
+      rmSync(stripPath(paths, slug), { force: true });
+      report.retired.push(slug);
+      continue;
+    }
+    if (s.fm.pinned !== true) unpinned++;
+    taken.push(new Set(fit));
+    const fixer = fit.length ? fixerOf(fit, terms) : String(s.fm.fixer ?? "");
+    if (fit.length && s.fm.fixer !== fixer) {
+      writeStripFile(paths, { ...s.fm, fixer }, s.body);
+      report.updated.push(slug);
+    }
+    assign(slug, new Set(fit), held);
+  }
+
+  const candidates = findCandidates(
+    frames.map((f) => ({ uid: f.uid, terms: termsOf.get(f.uid)!, light: lightOf.get(f.uid)! })),
+    { max: Infinity },
+  );
+  let order = Math.max(-1, ...[...existing.values()].map((s) => Number(s.fm.order) || 0));
+  for (const c of candidates) {
+    if (unpinned >= MAX_AUTO_STRIPS) break;
+    const title = titleOf(c);
+    const slug = slugify(title, 40);
+    const members = new Set(c.members);
+    if (existing.has(slug) || taken.some((t) => jaccard(t, members) >= JACCARD_LIMIT)) continue;
+    const rule = { tags_any: c.terms.filter((t) => asTag(t, c.members)), mood_any: c.terms.filter((t) => !asTag(t, c.members)) };
+    const fm: FM = { lightwell: 1, slug, title, pinned: false, order: order + 1, by: "auto", fixer: fixerOf(c.members, c.terms), rule, created_at: isoLocal(now) };
+    if (!writeFileExclusive(stripPath(paths, slug), stringifyDoc(fm, "", STRIP_KEY_ORDER))) continue;
+    order++;
+    unpinned++;
+    taken.push(members);
+    report.created.push(slug);
+    assign(slug, members, false);
   }
   return report;
 }
@@ -234,6 +249,7 @@ export interface StripInfo {
   intro: string;
   patch: string | null;
   path: string;
+  cloud: "on" | "off" | null;
 }
 
 // The owner's introduction is the body without the generated patch block.
@@ -247,7 +263,7 @@ export function splitStripBody(body: string): { intro: string; patch: string | n
 
 export function stripInfo(slug: string, fm: FM, body: string): StripInfo {
   const { intro, patch } = splitStripBody(body);
-  return { slug, title: String(fm.title ?? slug), pinned: fm.pinned === true, order: Number(fm.order) || 0, by: String(fm.by ?? "owner"), fixer: (fm.fixer as string | null) ?? null, intro, patch, path: `strips/${slug}.md` };
+  return { slug, title: String(fm.title ?? slug), pinned: fm.pinned === true, order: Number(fm.order) || 0, by: String(fm.by ?? "owner"), fixer: (fm.fixer as string | null) ?? null, intro, patch, path: `strips/${slug}.md`, cloud: fm.cloud === "on" || fm.cloud === "off" ? fm.cloud : null };
 }
 
 export function listStripInfos(paths: Paths): StripInfo[] {
@@ -266,6 +282,7 @@ export interface StripEdit {
   order?: number;
   fixer?: string | null;
   intro?: string;
+  cloud?: "on" | "off" | null;
 }
 
 const clean = (s: string, max: number) => s.replace(/[\r\n]+/g, " ").trim().slice(0, max);
@@ -299,6 +316,8 @@ export function updateStrip(paths: Paths, slug: string, edit: StripEdit): StripI
   }
   const fixer = checkFixer(edit.fixer);
   if (fixer !== undefined) fm.fixer = fixer;
+  if (edit.cloud === null) delete fm.cloud;
+  else if (edit.cloud !== undefined) fm.cloud = edit.cloud;
   if (edit.pinned !== undefined) {
     // A newly pinned group joins the end of the ledge unless the caller says where.
     if (edit.pinned && fm.pinned !== true && edit.order === undefined) fm.order = Math.max(-1, ...listStripInfos(paths).map((i) => i.order)) + 1;

@@ -39,6 +39,9 @@ describe("loupe", () => {
     await page.waitForFunction(() => document.querySelector("#loupe details.about")?.open);
   };
 
+  const active = (page) => page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
+  const quiet = (page) => page.locator("#quiet .quiet-text").innerText();
+
   test("opening records the open for the shelf and never changes the finish", async () => {
     const { page, context } = await openApp(browser, app);
     assert.doesNotMatch(app.frameText(plain.uid), /^seen:/m);
@@ -65,6 +68,9 @@ describe("loupe", () => {
     const { page, context } = await openApp(browser, app);
     await open(page, plain.uid);
     const input = page.locator("#loupe input.tag-input");
+    assert.equal(await input.isVisible(), false, "no field at rest");
+    await page.locator("#loupe [data-add=tag]").click();
+    assert.equal(await active(page), "Add a tag", "the field opens in place, ready to type");
     for (const t of ["t1", "t2", "t3", "t4", "t5", "t6", "t7"]) {
       await input.fill(t);
       await input.press("Enter");
@@ -107,7 +113,8 @@ describe("loupe", () => {
     const { page, context } = await openApp(browser, app);
     await open(page, plain.uid);
     await openAbout(page);
-    assert.equal((await page.locator("#loupe [data-cloud-mark]").innerText()).trim(), "processed on this Mac");
+    await page.waitForFunction(() => document.querySelector("#loupe [data-cloud-state]")?.textContent === "not sent");
+    assert.equal(await page.locator("#loupe [data-cloud-mark]").count(), 0, "nothing is claimed on the page itself");
     const hexes = await page.locator("#loupe .hex").evaluateAll((els) => els.map((e) => [e.dataset.hex, e.innerText.trim(), e.getAttribute("aria-label")]));
     assert.ok(hexes.length >= 4);
     for (const [hex, text, name] of hexes) {
@@ -119,24 +126,46 @@ describe("loupe", () => {
     await context.close();
   });
 
-  test("the cloud toggle opts a frame in and out, and never claims it is local while it is away", async () => {
+  test("sending is one word in details, and the page never claims it is local while it is away", async () => {
     const { page, context } = await openApp(browser, app);
-    await open(page, plain.uid);
-    await openAbout(page);
-    const toggle = page.locator("#loupe .cloud-row .toggle");
-    assert.equal(await toggle.getAttribute("aria-pressed"), "false");
-    assert.equal((await toggle.innerText()).trim(), "cloud: off");
-    await toggle.click();
-    await until(async () => (await toggle.getAttribute("aria-pressed")) === "true");
-    assert.equal((await toggle.innerText()).trim(), "cloud: on");
-    assert.ok(await until(() => /^cloud: on$/m.test(app.frameText(plain.uid))), app.frameText(plain.uid));
-    await toggle.click();
-    await until(async () => (await toggle.getAttribute("aria-pressed")) === "false");
-    assert.equal((await page.locator("#loupe [data-cloud-mark]").innerText()).trim(), "processed on this Mac");
+    await app.api("PATCH", "/api/config/cloud", { enabled: true, auto: false });
+    try {
+      await open(page, plain.uid);
+      await openAbout(page);
+      const toggle = page.locator("#loupe .cloud-row .toggle");
+      const state = page.locator("#loupe [data-cloud-state]");
+      await page.waitForFunction(() => document.querySelector("#loupe [data-cloud-state]")?.textContent === "not sent");
+      assert.equal(await toggle.getAttribute("aria-label"), "send to Claude");
+      await toggle.click();
+      await page.waitForFunction(() => document.querySelector("#loupe [data-cloud-state]")?.dataset.cloudState === "goes");
+      assert.equal((await page.locator("#loupe [data-cloud-mark]").innerText()).trim(), "goes to Claude", "said on the page, outside the details");
+      assert.equal(await page.locator("#loupe details [data-cloud-mark]").count(), 0);
+      assert.ok(await until(() => /^cloud: on$/m.test(app.frameText(plain.uid))), app.frameText(plain.uid));
+      assert.equal(await toggle.getAttribute("aria-label"), "stop sending to Claude");
+      await toggle.click();
+      await page.waitForFunction(() => document.querySelector("#loupe [data-cloud-state]")?.dataset.cloudState === "local");
+      assert.equal((await state.innerText()).trim(), "not sent");
+      assert.equal(await page.locator("#loupe [data-cloud-mark]").count(), 0);
+    } finally {
+      await app.api("PATCH", "/api/config/cloud", { enabled: false });
+    }
     await context.close();
   });
 
-  test("design tags sit together in one list, name their kind on hover, and one can be removed", async () => {
+  test("a picture Claude has seen says so for good, with no switch that could deny it", async () => {
+    const victim = (await app.api("GET", "/api/clips?limit=100")).json.items.filter((f) => f.uid !== plain.uid && f.state === "fixed")[3];
+    const file = app.frameFile(victim.uid);
+    writeFileSync(file, readFileSync(file, "utf8").replace(/^cloud: .*$/m, "cloud: returned"));
+    app.cli("reindex");
+    const { page, context } = await openApp(browser, app);
+    await open(page, victim.uid);
+    assert.equal((await page.locator("#loupe [data-cloud-mark]").innerText()).trim(), "sent to Claude");
+    await openAbout(page);
+    assert.equal(await page.locator("#loupe .cloud-row .toggle").count(), 0);
+    await context.close();
+  });
+
+  test("design tags sit together in one list, give their reason on hover, focus and click, and one can be removed", async () => {
     const victim = (await app.api("GET", "/api/clips?limit=100")).json.items.find((f) => f.uid !== plain.uid && f.state === "fixed" && !(f.tags_owner ?? []).length);
     const file = app.frameFile(victim.uid);
     const lanes = { interface: "category", onboarding: "subcategory", glassmorphism: "style", "geometric sans": "typography", glass: "material", "card grid": "layout", fintech: "subject" };
@@ -147,20 +176,38 @@ describe("loupe", () => {
     const { page, context } = await openApp(browser, app);
     await open(page, victim.uid);
     assert.deepEqual(await page.locator("#loupe .tags > [data-tag] .tag-text").allInnerTexts(), Object.keys(lanes));
-    assert.equal(await page.locator('#loupe [data-tag="glass"]').getAttribute("title"), "material, from haiku");
+    const glass = page.locator('#loupe [data-tag="glass"] .tag-text');
+    assert.equal(await glass.getAttribute("aria-description"), "Claude chose this as the material");
+    await glass.hover();
+    await page.locator("#tip").waitFor();
+    assert.equal(await page.locator("#tip").innerText(), "Claude chose this as the material");
+    await page.mouse.move(3, 3);
+    await page.locator("#tip").waitFor({ state: "hidden" });
+    await glass.focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await page.locator("#tip").isVisible(), true);
     if (process.env.LW_SHOT_DIR) await page.screenshot({ path: join(process.env.LW_SHOT_DIR, "loupe.png") });
     await page.locator('#loupe [data-tag="glass"] .tag-x').click();
     await page.waitForFunction(() => !document.querySelector('#loupe [data-tag="glass"]'));
     assert.match(app.frameText(victim.uid), /^tags_removed: \[glass\]$/m);
+    assert.equal(await quiet(page), "Removed glass.");
+    assert.equal(await active(page), "Remove tag card grid", "focus goes to the one that took its place");
+    await page.locator("#quiet button").click();
+    await page.locator('#loupe [data-tag="glass"]').waitFor();
+    assert.doesNotMatch(app.frameText(victim.uid), /^tags_removed:/m);
     await context.close();
   });
 
   test("Settings can send every new image, and a key can be typed in", async () => {
     const { page, context } = await openApp(browser, app, { hash: "#/settings/privacy" });
-    await page.locator('input[name="seg-cloud-on"]').nth(1).check({ force: true });
-    await page.locator('input[name="seg-cloud-auto"]').nth(1).check({ force: true });
-    await page.getByText("one still from every video, goes to Claude").waitFor();
-    await page.locator('input[name="seg-cloud-provider"]').nth(1).check({ force: true });
+    const seg = (name, value) => page.locator(`[data-choice="${name}"] input[value="${value}"]`);
+    const said = (await page.locator("[data-section=privacy] .setting-after").innerText()).trim();
+    assert.equal(said, "A small copy, or one still of a clip, with its title, tags and mood, and the tag words I use.");
+    assert.equal(await seg("seg-Send-to-Claude", "never").isChecked(), true);
+    assert.equal(await seg("seg-Through", "api").count(), 0, "nothing to choose while it is off");
+    assert.match(await page.locator("[data-choice=seg-Send-to-Claude]").innerText(), /every new picture and clip/);
+    await seg("seg-Send-to-Claude", "every").check();
+    await seg("seg-Through", "api").check();
     await page.locator("input.key-input").waitFor();
     if (process.env.LW_SHOT_DIR) await page.screenshot({ path: join(process.env.LW_SHOT_DIR, "settings.png") });
     const { cloud } = JSON.parse(readFileSync(join(app.state, "config.json"), "utf8"));
@@ -173,16 +220,16 @@ describe("loupe", () => {
     const { page, context } = await openApp(browser, app);
     await open(page, plain.uid);
     const first = page.locator("#loupe .hex").first();
-    const tip = first.locator(".hex-tip");
+    const tip = page.locator("#tip");
     const hex = await first.getAttribute("data-hex");
     assert.equal(await tip.isVisible(), false);
     await first.hover();
-    assert.equal(await tip.isVisible(), true);
-    assert.equal((await tip.innerText()).trim(), hex);
+    await tip.waitFor();
+    assert.equal((await tip.innerText()).trim(), `#${hex}`);
     await page.mouse.move(5, 5);
     assert.equal(await tip.isVisible(), false);
     await page.locator("#loupe [data-note]").focus();
-    await page.keyboard.press("Tab");
+    for (let i = 0; i < 6 && !(await page.evaluate(() => document.activeElement.classList.contains("hex"))); i++) await page.keyboard.press("Tab");
     assert.equal(await page.evaluate(() => document.activeElement.classList.contains("hex")), true);
     assert.equal(await tip.isVisible(), true);
     await page.keyboard.press("Enter");
@@ -190,11 +237,13 @@ describe("loupe", () => {
     await context.close();
   });
 
-  test("one order of weight: the note, the look on one line, groups and tags, one closed disclosure, then let go", async () => {
+  test("one order of weight: the note, what it is, the look, groups and tags, then one line of actions", async () => {
     const { page, context } = await openApp(browser, app);
     await open(page, plain.uid);
-    const kids = await page.locator("#loupe .loupe-side").evaluate((side) => [...side.children].map((e) => [e.className.split(" ")[0], Math.round(e.getBoundingClientRect().top)]));
-    assert.deepEqual(kids.map((k) => k[0]), ["note-edit", "loupe-look", "loupe-sort", "about", "loupe-foot"]);
+    const kids = await page.locator("#loupe .loupe-side").evaluate((side) => [...side.children].filter((e) => e.getBoundingClientRect().height).map((e) => [e.className.split(" ")[0], Math.round(e.getBoundingClientRect().top)]));
+    assert.deepEqual(kids.map((k) => k[0]), ["note-edit", "loupe-what", "loupe-look", "loupe-sort", "loupe-foot"]);
+    const facts = (await page.locator("#loupe .loupe-kept").innerText()).trim();
+    assert.match(facts, /\d{1,2} \w{3}/, "the day it was kept");
     const tops = kids.map((k) => k[1]);
     assert.deepEqual([...tops].sort((x, y) => x - y), tops, "top to bottom in that order");
     await page.locator("#loupe [data-note]").fill("grain over a dusk gradient");
@@ -222,10 +271,10 @@ describe("loupe", () => {
       const rect = (el) => el.getBoundingClientRect();
       const sw = rect(e.querySelector(".hex"));
       const mood = e.querySelector(".mood");
-      return { swatches: e.querySelectorAll(".hex").length, mood: mood ? Math.abs(rect(mood).top + rect(mood).height / 2 - (sw.top + sw.height / 2)) : 0, height: rect(e).height };
+      return { swatches: e.querySelectorAll(".hex").length, mood: mood?.children.length ? rect(mood.children[0]).top - sw.bottom : 12, height: rect(e).height };
     });
     assert.ok(look.swatches >= 4);
-    assert.ok(look.mood < 8 && look.height < 40, JSON.stringify(look));
+    assert.ok(look.mood === 12 && look.height <= 72, JSON.stringify(look));
     assert.equal((await page.locator("#loupe .loupe-foot .let-go").innerText()).trim(), "let go");
     await page.locator("#loupe [data-note]").fill("");
     await page.locator("#loupe .back").focus();
@@ -239,19 +288,19 @@ describe("loupe", () => {
     assert.equal(await page.locator("#loupe details").count(), 1);
     const box = page.locator("#loupe details.about");
     assert.equal(await box.evaluate((e) => e.open), false);
-    assert.equal((await box.locator("summary").innerText()).trim(), "about this frame");
+    assert.equal((await box.locator("summary").innerText()).trim(), "details");
     const outside = await page.locator("#loupe").evaluate((layer) => {
       const clone = layer.cloneNode(true);
       clone.querySelector("details.about")?.remove();
       return clone.textContent;
     });
-    for (const gone of ["words in it", "source", "copy path", "processed on this Mac", "cloud: off", "handed out"]) assert.ok(!outside.includes(gone), `${gone} is outside the disclosure`);
+    for (const gone of ["words in it", "copy path", "not sent", "handed to"]) assert.ok(!outside.includes(gone), `${gone} is outside the disclosure`);
     await box.locator("summary").focus();
     await page.keyboard.press("Enter");
     assert.equal(await box.evaluate((e) => e.open), true);
     const labels = await box.locator("dt").allInnerTexts();
-    for (const want of ["source", "file", "processing"]) assert.ok(labels.includes(want), `${want} in ${labels}`);
-    assert.equal(labels.filter((l) => l === "processing").length, 1, "one processing row, not a separate cloud model row");
+    for (const want of ["file", "Claude"]) assert.ok(labels.includes(want), `${want} in ${labels}`);
+    assert.equal(labels.filter((l) => l === "Claude").length, 1, "one row for what left this Mac");
     await page.keyboard.press("Space");
     assert.equal(await box.evaluate((e) => e.open), false);
     await context.close();
@@ -266,17 +315,110 @@ describe("loupe", () => {
     await context.close();
   });
 
-  test("adding to a group and taking it out still work from the quiet tier", async () => {
+  test("there is no edit mode: a tag goes on one click, and comes back with undo", async () => {
+    const victim = (await app.api("GET", "/api/clips?limit=100")).json.items.filter((f) => f.uid !== plain.uid && f.state === "fixed")[6];
+    await app.api("PATCH", `/api/clips/${victim.uid}`, { tags_add: ["my word"] });
+    const { page, context } = await openApp(browser, app);
+    await open(page, victim.uid);
+    assert.equal(await page.locator("#loupe [data-act=edit]").count(), 0);
+    const chip = page.locator('#loupe [data-tag="my word"]');
+    const other = page.locator("#loupe .tag:not(.is-owner)").first();
+    const border = (l) => l.evaluate((e) => [getComputedStyle(e).borderTopStyle, getComputedStyle(e).borderTopColor]);
+    const [own, auto] = [await border(chip), await border(other)];
+    assert.deepEqual([own[0], auto[0]], ["solid", "solid"], "every tag has a border");
+    assert.notEqual(own[1], auto[1], "one of my own has the stronger one");
+    const box = await chip.locator(".x").boundingBox();
+    assert.ok(box.width >= 24 && box.height >= 24, JSON.stringify(box));
+    await chip.locator(".x").click();
+    await chip.waitFor({ state: "detached" });
+    assert.ok(!app.frameText(victim.uid).includes("my word"));
+    await page.locator("#quiet button").click();
+    await chip.waitFor();
+    assert.match(app.frameText(victim.uid), /^tags_owner: \[my word\]$/m);
+    await context.close();
+  });
+
+  test("a plus opens its field in place; Esc, Enter with nothing typed and leaving it empty put it back", async () => {
+    const victim = (await app.api("GET", "/api/clips?limit=100")).json.items.filter((f) => f.uid !== plain.uid && f.state === "fixed")[7];
+    const { page, context } = await openApp(browser, app);
+    await open(page, victim.uid);
+    for (const [name, label] of [["tag", "Add a tag"], ["mood", "Add a mood"], ["group", "Add to a group"], ["colour", "Add a colour"]]) {
+      const plus = page.locator(`#loupe [data-add=${name}]`);
+      if (!(await plus.count())) continue; // that line is full
+      const field = page.locator(`#loupe input[aria-label="${label}"]`);
+      assert.equal(await plus.getAttribute("aria-label"), label);
+      for (const key of ["Escape", "Enter"]) {
+        await plus.click();
+        assert.equal(await field.isVisible(), true);
+        assert.equal(await plus.isVisible(), false);
+        await page.keyboard.press(key);
+        assert.equal(await field.isVisible(), false, `${name}, ${key}`);
+        assert.equal(await page.evaluate(() => document.activeElement.dataset.add), name, "focus is back on the plus");
+        assert.equal(await page.locator("#loupe").isVisible(), true, "and the page is still here");
+      }
+      await plus.click();
+      await page.locator("#loupe .loupe-print").click({ position: { x: 4, y: 4 } });
+      await field.waitFor({ state: "hidden" });
+      assert.equal(await plus.isVisible(), true);
+    }
+    await page.locator("#loupe [data-add=tag]").click();
+    await page.keyboard.type("Paper  Fold");
+    await page.keyboard.press("Enter");
+    await page.locator('#loupe [data-tag="paper fold"].is-owner').waitFor();
+    assert.equal(await active(page), "Add a tag", "ready for the next one");
+    await context.close();
+  });
+
+  test("the cross of a swatch and of a group waits for the pointer or the keyboard, and is always there on touch", async () => {
+    const strip = (await app.api("GET", "/api/strips")).json.items[0];
+    const victim = (await app.api("GET", "/api/clips?limit=100")).json.items.filter((f) => f.uid !== plain.uid && f.state === "fixed" && f.palette?.length)[8];
+    await app.api("PATCH", `/api/clips/${victim.uid}`, { strips_add: [strip.slug] });
+    const { page, context } = await openApp(browser, app);
+    await open(page, victim.uid);
+    const seen = (l) => l.evaluate((e) => Number(getComputedStyle(e).opacity));
+    for (const item of [page.locator("#loupe .hex-item").first(), page.locator(`#loupe [data-group="${strip.slug}"]`)]) {
+      await page.mouse.move(3, 3);
+      assert.equal(await seen(item.locator(".x")), 0);
+      await item.hover();
+      assert.equal(await seen(item.locator(".x")), 1);
+      await page.mouse.move(3, 3);
+      await item.locator(".x").focus();
+      assert.equal(await seen(item.locator(".x")), 1);
+    }
+    await context.close();
+    const touch = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const p = await touch.newPage();
+    await p.goto(app.authUrl);
+    await p.waitForSelector("html[data-ready]");
+    await open(p, victim.uid);
+    assert.equal(await seen(p.locator("#loupe .hex-item .x").first()), 1);
+    assert.equal(await seen(p.locator(`#loupe [data-group="${strip.slug}"] .x`)), 1);
+    await touch.close();
+  });
+
+  test("adding to a group and taking it out, with undo", async () => {
     const strip = (await app.api("GET", "/api/strips")).json.items.find((s) => !(plain.strips ?? []).includes(s.slug));
     const { page, context } = await openApp(browser, app);
     await open(page, plain.uid);
     const input = page.locator("#loupe input.group-input");
+    assert.equal(await input.isVisible(), false);
+    await page.locator("#loupe [data-add=group]").click();
     await input.fill(strip.title);
     await input.press("Enter");
     await page.waitForSelector(`#loupe [data-group="${strip.slug}"]`);
     assert.match(await page.locator(`#loupe [data-group="${strip.slug}"]`).innerText(), new RegExp(strip.title));
-    await page.locator(`#loupe [data-group="${strip.slug}"] button.link`).click();
+    await page.locator(`#loupe [data-group="${strip.slug}"] [data-act=ungroup]`).click();
     await page.waitForFunction((slug) => !document.querySelector(`#loupe [data-group="${slug}"]`), strip.slug);
+    assert.equal(await quiet(page), `Taken out of ${strip.title}.`);
+    await page.locator("#quiet button").click();
+    await page.waitForSelector(`#loupe [data-group="${strip.slug}"]`);
+    assert.match(app.frameText(plain.uid), new RegExp(`^strips: \\[.*${strip.slug}`, "m"));
+    await page.locator(`#loupe [data-group="${strip.slug}"] [data-act=ungroup]`).click();
+    await page.waitForFunction((slug) => !document.querySelector(`#loupe [data-group="${slug}"]`), strip.slug);
+    await page.locator("#loupe [data-add=group]").click();
+    await page.keyboard.press("Escape");
+    assert.equal(await input.isVisible(), false, "Esc closes the field first");
+    assert.equal(await page.locator("#loupe").isVisible(), true, "and not the page");
     await context.close();
   });
 
@@ -388,7 +530,7 @@ describe("loupe", () => {
     await open(page, latent.uid);
     assert.equal(await page.locator("#loupe .loupe-matte").count(), 1);
     const text = await page.locator("#loupe").innerText();
-    assert.match(text, /still developing on this Mac/);
+    assert.match(text, /still developing/);
     assert.doesNotMatch(text, /reindex/, "a new keep is not called stuck");
     await context.close();
   });
@@ -401,19 +543,76 @@ describe("loupe", () => {
     assert.ok(await until(async () => (await app.api("GET", `/api/clips/${latent.uid}`)).json.captured_at.startsWith(old.slice(0, 10)), 3000));
     const { page, context } = await openApp(browser, app);
     await open(page, latent.uid);
-    assert.equal((await page.locator("#loupe .developing-line").innerText()).trim(), "still developing on this Mac. If it never does: taste reindex --enrich-missing");
+    assert.equal((await page.locator("#loupe .developing-line").innerText()).trim(), "still developing. If it never does: taste reindex --enrich-missing");
     await context.close();
   });
 
-  test("a frame kept from a file says so, and says it is not in a group yet", async () => {
+  test("a frame with no address and no group says nothing about either", async () => {
     const latent = (await app.api("GET", "/api/clips?state=latent&limit=5")).json.items.find((f) => !f.source?.url);
     const { page, context } = await openApp(browser, app);
     await open(page, latent.uid);
+    assert.equal(await page.locator("#loupe .src-link, #loupe .context-link").count(), 0);
+    assert.equal((await page.locator("#loupe [data-groups]").innerText()).trim(), "", "only a plus stands there");
+    assert.equal(await page.locator("#loupe [data-groups] [data-add=group]").getAttribute("aria-label"), "Add to a group");
     await openAbout(page);
-    const facts = await page.locator("#loupe .facts").innerText();
-    assert.match(facts, /source\s+file kept/);
-    assert.doesNotMatch(facts, /link and thumbnail kept|kept from a file/);
-    assert.match(await page.locator("#loupe [data-groups]").innerText(), /not in a group yet/);
+    assert.doesNotMatch(await page.locator("#loupe").innerText(), /not in a group|file kept|kept from/);
+    await context.close();
+  });
+
+  test("a Chrome keep shows its page title and links it; a plain moment stays words", async () => {
+    const kept = await app.api("POST", "/api/clips", { kind: "text", text: "from a page", title: "from a page" });
+    const { page, context } = await openApp(browser, app);
+    await app.api("PATCH", `/api/clips/${kept.json.uid}`, { context: "Atelier Nord, selected work · https://ateliernord.example/work" });
+    await open(page, kept.json.uid);
+    const link = page.locator("#loupe .context-link");
+    assert.equal(await link.innerText(), "Atelier Nord, selected work");
+    assert.equal(await link.getAttribute("href"), "https://ateliernord.example/work");
+    assert.equal(await link.getAttribute("rel"), "noopener noreferrer");
+    await app.api("PATCH", `/api/clips/${kept.json.uid}`, { context: "saved while playing · late" });
+    await page.keyboard.press("Escape");
+    await open(page, kept.json.uid);
+    assert.equal(await page.locator("#loupe .context-link").count(), 0);
+    assert.match(await page.locator("#loupe .loupe-kept").innerText(), /^saved while playing · late · \d/);
+    await context.close();
+  });
+
+  test("project, mood and colour are written to the file and can go back to automatic", async () => {
+    const { page, context } = await openApp(browser, app);
+    await open(page, plain.uid);
+    const project = page.locator("#loupe [data-act=project]");
+    assert.equal((await project.innerText()).trim(), "for…");
+    const has = (re) => until(() => re.test(app.frameText(plain.uid)));
+    await project.click();
+    await page.keyboard.type("nothing yet");
+    await page.keyboard.press("Escape");
+    assert.equal((await project.innerText()).trim(), "for…", "Esc changes nothing");
+    assert.doesNotMatch(app.frameText(plain.uid), /^for:/m);
+    await project.click();
+    await page.keyboard.type("beat tape");
+    await page.keyboard.press("Enter");
+    assert.ok(await has(/^for: "?beat tape"?$/m), app.frameText(plain.uid));
+    await page.waitForFunction(() => document.activeElement?.innerText?.trim() === "for beat tape");
+    const was = await page.locator("#loupe [data-mood]").allInnerTexts();
+    await page.locator("#loupe [data-mood] .x").first().click();
+    assert.ok(await has(/^mood_by: owner$/m));
+    await page.locator("#quiet button").click();
+    assert.ok(await until(async () => String(await page.locator("#loupe [data-mood]").allInnerTexts()) === String(was)), "undo gives the same words back");
+    // replacing a word: take one away, add another
+    await page.locator("#loupe [data-mood] .x").first().click();
+    assert.ok(await has(/^mood_by: owner$/m));
+    await page.locator("#loupe [data-add=mood]").click();
+    await page.locator("#loupe .mood-field").fill("hushed");
+    await page.keyboard.press("Enter");
+    assert.ok(await has(/^mood: \[.*hushed.*\]$/m));
+    await page.locator("#loupe .hex-item").first().hover();
+    await page.locator("#loupe .hex-item .x").first().click();
+    assert.ok(await has(/^palette_by: owner$/m));
+    await page.locator("#loupe [data-act=automatic]").click();
+    assert.ok(await until(() => !/^(mood_by|palette_by): owner$/m.test(app.frameText(plain.uid))), app.frameText(plain.uid));
+    await project.click();
+    await page.locator("#loupe .for-field").fill("");
+    await page.locator("#loupe [data-note]").focus();
+    assert.ok(await until(() => !/^for:/m.test(app.frameText(plain.uid))));
     await context.close();
   });
 

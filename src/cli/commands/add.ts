@@ -4,10 +4,11 @@ import type { Database } from "bun:sqlite";
 import { loadConfig } from "../../core/config.ts";
 import { ingest, parseVia, sniffImageExt, type IngestInput, type IngestResult } from "../../core/ingest.ts";
 import { KEPT_LABEL } from "../../core/labels.ts";
+import { ALREADY_KEPT_LABEL, type Mark } from "../../core/mark.ts";
 import { frameRel } from "../../core/library.ts";
 import { movesOriginal, trashOriginal } from "../../core/originals.ts";
 
-export const spec: FlagSpec = { text: "string", note: "string", for: "string", title: "string", via: "string", wait: "bool" };
+export const spec: FlagSpec = { text: "string", note: "string", for: "string", title: "string", via: "string", wait: "bool", app: "string", context: "string", "no-thumb": "bool" };
 
 async function inputFor(arg: string, base: Omit<IngestInput, "kind">): Promise<IngestInput> {
   if (arg === "-") {
@@ -37,6 +38,7 @@ export default async function add(ctx: Ctx): Promise<number> {
     note: ctx.str("note"),
     for: ctx.str("for"),
     via: parseVia(ctx.str("via")),
+    source: { app: ctx.str("app"), context: ctx.str("context") },
   };
   const inputs: IngestInput[] = [];
   if (text !== undefined) {
@@ -49,7 +51,7 @@ export default async function add(ctx: Ctx): Promise<number> {
 
   const results: IngestResult[] = [];
   const moveOriginals = movesOriginal(base.via) && loadConfig(ctx.paths).config.capture.trash_original;
-  let failed = 0;
+  const failed: { source: string | null; queued: boolean }[] = [];
   let firstError: CliError | null = null;
   let db: Database | null | undefined;
   for (const input of inputs) {
@@ -74,7 +76,6 @@ export default async function add(ctx: Ctx): Promise<number> {
         if (!t.trashed) ctx.err(`kept, but the original stayed where it was: ${t.reason}`);
       }
     } catch (e) {
-      failed++;
       const err = e instanceof CliError ? e : new CliError(EXIT.error, (e as Error).message);
       firstError ??= err;
       const { enqueue, isRetryable } = await import("../../core/queue.ts");
@@ -87,6 +88,7 @@ export default async function add(ctx: Ctx): Promise<number> {
           /* the state folder is unusable too, so the capture is reported as lost */
         }
       }
+      failed.push({ source: input.path ?? input.url ?? null, queued });
       ctx.err(queued ? `not kept, retrying (${err.message})` : `not kept: ${err.message}`);
     }
   }
@@ -100,6 +102,8 @@ export default async function add(ctx: Ctx): Promise<number> {
   db?.close();
 
   const { buildMark } = await import("../../core/mark.ts");
+  // A client that draws its own thumbnail passes --no-thumb and does not wait for sips.
+  const markFor = (r: IngestResult): Mark => (ctx.bool("no-thumb") ? { label: r.duplicate ? ALREADY_KEPT_LABEL : KEPT_LABEL, ledge: "fresh", thumb_data_url: null } : buildMark(ctx.paths, r));
   const shape = (r: IngestResult) => ({
     uid: r.uid,
     id: r.id,
@@ -108,16 +112,16 @@ export default async function add(ctx: Ctx): Promise<number> {
     type: r.type,
     title: r.title,
     duplicate: r.duplicate,
-    mark: buildMark(ctx.paths, r),
+    mark: markFor(r),
   });
   if (ctx.json) {
     if (inputs.length === 1) {
       if (results[0]) ctx.print(shape(results[0]));
-    } else ctx.print({ items: results.map(shape) });
+    } else ctx.print({ items: results.map(shape), failed });
   } else if (!ctx.quiet) {
     for (const r of results) ctx.out(`${r.duplicate ? "already kept" : KEPT_LABEL}  ${r.id}  ${r.path}`);
   }
-  if (failed === 0) return EXIT.ok;
+  if (failed.length === 0) return EXIT.ok;
   if (results.length > 0) return EXIT.partial;
   return firstError!.code;
 }

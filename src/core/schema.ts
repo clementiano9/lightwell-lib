@@ -1,14 +1,26 @@
 export const SCHEMA_VERSION = 1;
 export const ENRICH_VERSION = 1;
 export const MAX_TAGS = 7;
+export const MAX_OWNER_MOOD = 4;
+export const MAX_PALETTE = 6;
 export const TAG_LANES = ["category", "subcategory", "style", "typography", "material", "layout", "subject"] as const;
 export type TagLane = (typeof TAG_LANES)[number];
 
-// tags_why records the lane of a design tag as "<lane>, from <model>".
+// tags_why records a design tag as "<lane>: <what was seen>", or "<lane>, from <model>" when nothing was said (all older frames).
 export function laneOf(why: unknown): TagLane | null {
-  const lane = typeof why === "string" ? /^(\w+), from /.exec(why)?.[1] : undefined;
+  const lane = typeof why === "string" ? /^(\w+)(?:, from |: )/.exec(why)?.[1] : undefined;
   return TAG_LANES.find((l) => l === lane) ?? null;
 }
+
+// The reason as a person reads it; the file keeps the lane, which re-tagging needs.
+export function readableWhy(why: string): string {
+  const lane = laneOf(why);
+  if (!lane) return why.startsWith("cloud suggestion") ? "Claude suggested this" : why;
+  return why.startsWith(`${lane}: `) ? why.slice(lane.length + 2) : `Claude chose this as the ${lane}`;
+}
+
+// The closed list of distinctive type: the cloud stage chooses from it and the style guide reads it.
+export const TYPOGRAPHY = ["serif display", "monospace", "pixel type", "script", "hand lettering", "condensed", "oversized type", "rounded type"];
 
 export const FRAME_TYPES = ["image", "screenshot", "page", "video", "audio", "voice", "text", "file", "prompt"] as const;
 export type FrameType = (typeof FRAME_TYPES)[number];
@@ -34,8 +46,10 @@ export const FRAME_KEY_ORDER = [
   "assets",
   "palette",
   "palette_names",
+  "palette_by",
   "light",
   "mood",
+  "mood_by",
   "tags",
   "tags_owner",
   "tags_removed",
@@ -44,6 +58,7 @@ export const FRAME_KEY_ORDER = [
   "strips_removed",
   "summary",
   "cloud",
+  "cloud_by",
   "enrich",
   "feedback",
   "seen",
@@ -60,6 +75,7 @@ export const STRIP_KEY_ORDER = [
   "by",
   "fixer",
   "rule",
+  "cloud",
   "created_at",
 ] as const;
 
@@ -196,8 +212,12 @@ export function validateFrame(fm: unknown): Issue[] {
 
   if (fm.mood !== undefined) {
     if (!Array.isArray(fm.mood) || !fm.mood.every(isStr)) bad("mood", "not a list of strings");
-    else if (fm.mood.length < 2 || fm.mood.length > 3) bad("mood", "expected 2 or 3 words");
+    else if (fm.mood_by === "owner") {
+      if (fm.mood.length > MAX_OWNER_MOOD) bad("mood", `more than ${MAX_OWNER_MOOD} words`);
+    } else if (fm.mood.length < 2 || fm.mood.length > 3) bad("mood", "expected 2 or 3 words");
   }
+
+  for (const k of ["mood_by", "palette_by", "cloud_by"]) if (fm[k] !== undefined && fm[k] !== "owner") bad(k, "expected owner");
 
   for (const k of ["tags", "tags_owner", "tags_removed", "strips_removed"]) {
     if (fm[k] === undefined) continue;

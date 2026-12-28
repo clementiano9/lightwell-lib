@@ -589,3 +589,113 @@ Rules: three faces at most (UI, owner voice, machine); the owner-voice face may 
 3. **Finish as calm, not pending.** Step 7 must render latent and developing frames so they read as material (paper, exposure) and not as loading or unread, without film borders or sprockets, and the frozen row faces (PG-04) must not feel stale. Test with the owner on real frames early; judge the real artifact, not a proxy score.
 
 Also to verify in build: the Claude Code hook field that shows the stamp to the owner while the sheet goes to the model; per-harness file paths written by `taste install`; MV3 native-messaging behaviour when the service worker is asleep.
+
+---
+
+## M8, 2026-12-25: changed screens
+
+Working mock: `step-6c-m8-mock.html` (Table, image page, search, Deep, Settings; light and dark; clips play). Pictures of the build: `verification/m8-after-*.jpg`, next to `m8-before-*.jpg` on the same library. This section replaces A1, A2, A3, A3b, A6, A8 and the matching rows of A9, B1, B2, B3 and B4. `<i>` is an icon with an accessible name and a tip.
+
+### M8.1 Table
+
+```
++--------------------------------------------------------------------------------------------+
+| Lightwell  <search> search________   <sliders> <pause>               deep  sheets  settings |
+|                                                                                            |
+|  his note, in pencil                               fresh                                   |
+|  +-----------------------------------------------+ +------------------------+ +---------+  |
+|  |                                               | | clip, playing          | | image   |  |
+|  |                                               | +------------------------+ +---------+  |
+|  |     lead                                      | +-----------+ +----------------------+  |
+|  |                                               | | clip      | | image                |  |
+|  +-----------------------------------------------+ +-----------+ +----------------------+  |
+|  +---------+ +------+ +---------+ +-------------------+ +------+ +-----------------------+ |
+|  | image   | |      | |         | |                   | | clip | |                       | |
+|  +---------+ +------+ +---------+ +-------------------+ +------+ +-----------------------+ |
+|  dusk and grain <pin>  (hover: why)                                                        |
+|  +---------+ +------+ +---------+ +-------------------+ +------+ +---------------+ +-------|
+|  | image   | |      | |         | |                   | | clip | |               | | cut by|
+|  +---------+ +------+ +---------+ +-------------------+ +------+ +---------------+ +-------|
++--------------------------------------------------------------------------------------------+
+```
+
+- Corrected 2026-12-27: the lead and two rows of Fresh share their top and bottom edges, and Fresh goes on sideways past the edge of the page. No row of Fresh runs under the lead, as the drawing above still shows.
+- The block holds for any lead: tall or wide, with a note, a source moment or neither. One to three fresh frames stand at the lead's height. When something arrives while the Table is open, it comes in at the left of Fresh and nothing else moves.
+- A group is one row that scrolls sideways: trackpad, shift and wheel, touch, arrow keys. Its height is set so that the edge of the page cuts the next print, which is the only sign that it goes on. The page never scrolls sideways. (Corrected 2026-12-25; the first M8 build stopped the row at the edge.)
+- In the months, full rows end on the right edge. The last row is stretched when that makes it at most 1.4 times the target height; otherwise it keeps the target height and stops short.
+- Under 760 px: caption, lead at full width, "fresh", then one row that scrolls sideways.
+- A frame that failed keeps its veil, red foot rule and the words "couldn't develop" (DR-09). A latent frame keeps its source domain.
+
+### M8.2 Image page
+
+```
+| < table                                                                      <prev> <next> |
+|                                                                                            |
+|  +--------------------------------------------------------+   his note, or "add a line"    |
+|  |                                                        |   Name                         |
+|  |        picture or clip, as large as the window lets it |   context . 14 Nov . site      |
+|  |                                                        |   for beat tape                |
+|  |                                                        |   <sent> sent to Claude        |
+|  |                                                        |   [][][][][][]  <plus>         |
+|  |                                                        |   [grainy x] [warm x]  <plus>  |
+|  |                                              <pause>   |   dusk and grain  <plus>       |
+|  +--------------------------------------------------------+   [game x] [polygon x]  <plus> |
+|                                                               details  let go              |
+```
+
+- Picture and column are centred as a pair. The column is 300 px. Under 960 px it goes below.
+- There is no edit mode (withdrawn 2026-12-25: it put a step before every correction, and URD-10 asks that he can correct the structure). A border means you can change this: tags and mood words are chips with a cross. A plus ends each line and opens the field in its place; it closes on Esc, on Enter with nothing typed, or when it is left empty. The project line and the note are edited by a click on them.
+- A swatch and a group show their cross on hover or focus, always on touch. Whatever is removed can be undone for ten seconds from the quiet line.
+- A group is set in the voice face, a tag in the machine face, so neither needs a heading. The reason for either sits under the word on hover, focus or click.
+- Details: words in it, file with copy, Claude (tagged when, stop or send), kept file, handed to.
+- A link with no file: the site and "keep the video" on the picture. A file the browser cannot play: "can't play here" and "copy path".
+
+### M8.3 Search and Deep
+
+```
+| Lightwell  <search> warm poster   <x>   <sliders> <pause>            deep  sheets  settings |
+|--------------------------------------------------------------------------------------------|
+| < table   [all] pictures clips   dusk and grain >                      <group> keep as group |
+| one wall, closest first, until there is no more                                            |
+```
+
+- Why a result matched is a tip on hover and focus: the matching words only.
+- No match: "Nothing like that yet." and, when there is one, a row of the nearest.
+- Deep: `< table` left, `<sweep> sweep` right. Each group has its name and a visible pin. Each month has its name and up to three rows.
+
+### M8.4 Group
+
+`< table` left; pin, and move up and down when pinned, as icons at right. Name as title, edited by a click on it. One line under it: why here, edited the same way; a plus stands there while the reason or the line about the group is missing. The pencil beside the name only turns on a cross on every frame, to take images out. Swatches and mood words come from the images, so they have no border and no cross. Then the wall. Details: type, avoid, Send to Claude, copy the export command. The headings "why here", "style guide" and "all of it" go, and so does the tags line.
+
+### M8.5 Sweep
+
+Title "this week's sweep", his line shortened to "Anything I don't touch stays.", "done" at right. Under each picture two icons, let go and regroup. Neither pressed means keep, so the "keep" radio goes. Pressing let go turns the picture to the latent grey and writes "let go" on it, so the destructive state is always in words. K, L and R still work; the tips name the key. Title and date move to the frame's accessible name.
+
+### M8.6 Sheets
+
+The page name and its explanation go (the bar marks the place). The stamp stays word for word (DR-30, EG-09). The line under the task goes on a wide window, where the list beside it says the same. An entry is picture, name, why, swatches, and used and not this as icons. Type, mood and rank go. "what the model received" becomes "exact text". Clips stay still here: the sheet shows what was handed over, and that was a still.
+
+### M8.7 Settings
+
+One page. The line under "Send to Claude" says exactly what a request carries: "A small copy, or one still of a clip, with its title, tags and mood, and the tag words I use." The third choice is "every new picture and clip". An icon that copies a command says so: "Copy the install command". The section name in the voice face at left; rows of name and value at right; the action sits next to its value as an icon. No rules between rows, no description under a row, with two exceptions: what is sent to Claude, and anything that moves a file to the Trash ("Files added from Finder or the menu bar go to the Trash once copied.", shown when that choice is on). Checks shows "all good", or only the lines that need a look, in full.
+
+### M8.8 Setup and empty states
+
+| Screen | Now |
+|---|---|
+| folder | "Everything I keep lives in one folder I own." and the path. Checks appear only when one needs a look. |
+| first keep | "Keep something and it lands here." and `⌃⌘K` |
+| AI tools | "Claude asks for references when it needs them." Each tool, connected or not; "open the checklist" |
+| bring in | "A folder I already keep can come in." and the command |
+| done | "The table is set." and "table" |
+| Table, empty | "Nothing on the glass yet." and "⌃⌘K keeps anything. Or drop it here." |
+| Table, one latent frame | "The first one is in." |
+| Group, empty | "Empty for now." |
+| Sheets, empty | "No AI has asked yet." |
+| Sweep, empty | "Nothing to sweep this week." |
+
+The invitation stays (DR-24, EG-05). What goes is the second sentence that explained it.
+
+### M8.9 Keys
+
+As B4, plus: Esc closes the sliders first and returns to their icon. The clips control is an ordinary button in the bar, the second stop after search. There is no letter key for it, because typing on the Table is search.

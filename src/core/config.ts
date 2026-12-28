@@ -81,7 +81,7 @@ export function loadConfig(paths: Paths): { config: Config; exists: boolean; err
 
 // Owner edit from Settings only. Merges into the raw file (never written by this process otherwise) so a hand-edited
 // field outside the patch, or one this version does not know about, survives.
-export function saveConfig(paths: Paths, patch: { cloud?: Partial<Config["cloud"]>; capture?: Partial<Config["capture"]> }): Config {
+export function saveConfig(paths: Paths, patch: { cloud?: Partial<Config["cloud"]>; capture?: Partial<Config["capture"]>; sweep_weekday?: number; letgo_days?: number }): Config {
   let raw: Record<string, unknown> = {};
   try {
     const parsed: unknown = JSON.parse(readFileSync(configPath(paths), "utf8"));
@@ -91,6 +91,7 @@ export function saveConfig(paths: Paths, patch: { cloud?: Partial<Config["cloud"
   }
   if (patch.cloud) raw.cloud = { ...(isObj(raw.cloud) ? raw.cloud : {}), ...patch.cloud };
   if (patch.capture) raw.capture = { ...(isObj(raw.capture) ? raw.capture : {}), ...patch.capture };
+  for (const k of ["sweep_weekday", "letgo_days"] as const) if (patch[k] !== undefined) raw[k] = patch[k];
   mkdirSync(dirname(configPath(paths)), { recursive: true });
   writeFileSync(configPath(paths), `${JSON.stringify(raw, null, 2)}\n`);
   return clampCloudProvider(clampDigestMax(mergeKnown(DEFAULT_CONFIG, raw)));

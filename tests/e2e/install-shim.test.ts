@@ -427,7 +427,8 @@ describe("integrations point at the shim", () => {
     expect(r.json<any>().items[0]).toMatchObject({ target: "shim", action: "install" });
     expect(existsSync(shim())).toBe(true);
     const settings = readJson(join(sb.fakeHome, ".claude", "settings.json"));
-    expect(JSON.stringify(settings.hooks)).toContain(`${shim()} hook claude-prompt`);
+    expect(JSON.stringify(settings.hooks)).toContain(`${shim()} hook claude-session`);
+    expect(JSON.stringify(settings.hooks)).not.toContain("hook claude-prompt");
     expect(readJson(join(sb.fakeHome, ".claude.json")).mcpServers.lightwell.command).toBe(shim());
     expect(readFileSync(join(sb.fakeHome, ".codex", "hooks.json"), "utf8")).toContain(`${shim()} hook codex-prompt`);
   });
@@ -435,7 +436,7 @@ describe("integrations point at the shim", () => {
   test("with the target gone the installed hook command is silent and exits 0, other commands exit 127", async () => {
     const target = stubTarget();
     await installShim(["--target", target]);
-    expect((await taste(sb, ["install", "claude", "--home", sb.fakeHome, "--mcp-mode", "direct"])).code).toBe(0);
+    expect((await taste(sb, ["install", "claude", "--home", sb.fakeHome, "--mcp-mode", "direct", "--every-prompt"])).code).toBe(0);
     const cmd = readJson(join(sb.fakeHome, ".claude", "settings.json")).hooks.UserPromptSubmit.flatMap((g: any) => g.hooks).find((h: any) => h.command.includes("hook claude-prompt")).command;
     expect(cmd.startsWith(shim())).toBe(true);
     rmSync(target);

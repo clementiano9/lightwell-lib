@@ -85,7 +85,7 @@
   /* motion */
   --dur-reveal: 180ms;
   --dur-kept-in: 160ms;
-  --dur-kept-hold: 1600ms;
+  --dur-kept-hold: 6000ms;
   --dur-kept-out: 400ms;
   --dur-loupe: 280ms;
   --dur-develop: 900ms;

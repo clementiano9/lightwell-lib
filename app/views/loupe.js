@@ -1,12 +1,15 @@
 import { ApiError, del, get, patch, post, qs } from "../api.js";
+import { aspectOf, setAspect } from "../aspect.js";
 import { backControl } from "../components/back.js";
-import { cloudBlock } from "../components/cloud.js";
+import { clipBad, clipsOn, clipSrc, clipStart, clipTime, playable, reduced } from "../components/clips.js";
+import { adder, cross, focusLine, openAdd } from "../components/add.js";
+import { claudeParts } from "../components/cloud.js";
 import { noteEditor } from "../components/note.js";
+import { frameButton } from "../components/frame.js";
 import { hexRow } from "../components/palette.js";
 import { tagsBlock } from "../components/tags.js";
-import { announce, clear, copyText, h, icon, say } from "../dom.js";
-import { frameName, isFresh, letGoLine, shortDate, showPath, sourceHost, tidyWords } from "../fmt.js";
-import { aspectOf, setAspect } from "../aspect.js";
+import { announce, clear, copyText, h, icon, iconButton, say } from "../dom.js";
+import { contextOf, frameName, hexOf, isFresh, letGoLine, shortDate, showPath, sourceHost, tidyWords } from "../fmt.js";
 import { applyAnswer, frames, remember } from "../store.js";
 
 let stripCache = { at: 0, items: [] };
@@ -22,95 +25,153 @@ export const dropStripCache = () => {
 
 const STUCK_MS = 24 * 3_600_000;
 
-const reduced = () => document.documentElement.dataset.motion === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+const placeOf = (from) => {
+  const m = /^#\/(deep|sheets|group|sweep)(\?q=)?/.exec(from);
+  if (!m) return ["table", "Back to the table"];
+  if (m[1] === "deep") return m[2] ? ["search", "Back to the search"] : ["deep", "Back to Deep"];
+  return m[1] === "sheets" ? ["sheets", "Back to Sheets"] : [m[1], `Back to the ${m[1]}`];
+};
+export const backTo = (from, target) => {
+  const [text, name] = placeOf(from);
+  return backControl(text, target, name);
+};
 
-function backLabel(from) {
-  if (/^#\/deep/.test(from)) return "back to deep";
-  if (/^#\/sheets/.test(from)) return "back to sheets";
-  if (/^#\/group/.test(from)) return "back to the group";
-  if (/^#\/sweep/.test(from)) return "back to the sweep";
-  return "back to the table";
+const chip = (...kids) => h("div", { class: "print-chip" }, kids);
+const word = (text, onclick, props = {}) => h("button", { type: "button", class: "chip-word", onclick, ...props }, text);
+const hostLink = (f) => h("a", { class: "chip-word src-link", href: f.source.url, target: "_blank", rel: "noopener noreferrer" }, [icon("out", "ic-s"), sourceHost(f)]);
+
+// A clip loops in silence, from the moment it had on the wall, with one control to hold it (WCAG 2.2.2).
+function clipPrint(f, box) {
+  const video = h("video", { class: "loupe-video", loop: true, muted: true, playsinline: true, preload: "auto", draggable: "false", "aria-label": f.title });
+  video.muted = true;
+  const toggle = iconButton("pause", "Pause", () => (video.paused ? video.play().catch(() => {}) : video.pause()), { class: "loupe-video-toggle", dataset: { act: "clip" } });
+  const paint = () => {
+    toggle.setAttribute("aria-label", video.paused ? "Play" : "Pause");
+    toggle.replaceChildren(icon(video.paused ? "play" : "pause"));
+  };
+  const cannot = () => {
+    clipBad.add(f.uid);
+    video.remove();
+    control.replaceChildren(h("span", { class: "chip-word chip-fail", dataset: { cannotPlay: "" } }, "can't play here"), word("copy path", () => copyText(f.path).then(() => say("Copied.", { ms: 1400 }))));
+    control.classList.remove("is-icon");
+  };
+  const control = chip(toggle);
+  control.classList.add("is-icon");
+  video.addEventListener("loadedmetadata", () => {
+    video.currentTime = clipTime.get(f.uid) ?? clipStart(video);
+  });
+  video.addEventListener("seeked", () => video.classList.add("is-ready"), { once: true });
+  video.addEventListener("playing", () => video.classList.add("is-ready"), { once: true });
+  video.addEventListener("timeupdate", () => video.readyState > 1 && clipTime.set(f.uid, video.currentTime));
+  video.addEventListener("play", paint);
+  video.addEventListener("pause", paint);
+  video.addEventListener("error", () => video.getAttribute("src") && cannot());
+  video.src = clipSrc(f);
+  box.append(video, control);
+  if (clipsOn()) video.play().catch(() => {});
+  paint();
 }
 
-function mediaFor(f) {
+const RIGHTS = "For my own reference. The source's terms apply.";
+let fetching = 0;
+// Full media (DR-14): the link, one word to ask, the rights line on asking, then fetching, the reason it failed, or the clip itself.
+function fullMedia(f, { ask, again = "try again", lead = [], onKept }) {
+  const box = h("span", { class: "fullmedia", dataset: { fullMedia: "" } });
+  const set = (...kids) => box.replaceChildren(...[...lead.map((x) => x()), ...kids].filter(Boolean));
+  const watch = () => {
+    clearTimeout(fetching);
+    fetching = setTimeout(async () => {
+      if (!box.isConnected) return;
+      try {
+        remember(applyAnswer(f, await get(`/api/clips/${encodeURIComponent(f.uid)}`)));
+      } catch {
+        /* asked again below */
+      }
+      draw();
+    }, 1500);
+  };
+  const confirm = () => {
+    set(
+      h("span", { class: "chip-line", dataset: { confirm: "full-media" } }, RIGHTS),
+      word("get it", async () => {
+        try {
+          await post(`/api/clips/${encodeURIComponent(f.uid)}/full-media`, { confirm: true });
+          f.full_media = { status: "fetching" };
+          draw();
+          announce("Fetching.");
+        } catch (e) {
+          say(e instanceof ApiError && e.status === 501 ? "This build cannot fetch full media yet." : e.message, { assertive: true });
+          draw();
+        }
+      }, { dataset: { act: "confirm-full-media" } }),
+      word("not now", () => {
+        draw();
+        box.querySelector("[data-act=full-media]")?.focus();
+      }),
+    );
+    box.querySelector("[data-act=confirm-full-media]").focus();
+  };
+  function draw() {
+    const { status = "none", reason } = f.full_media ?? {};
+    box.dataset.fullMedia = status;
+    if (status === "kept") {
+      set(h("span", { class: "chip-word" }, "kept"));
+      onKept?.();
+    } else if (status === "fetching") {
+      set(h("span", { class: "chip-word", role: "status" }, "fetching"));
+      watch();
+    } else if (status === "failed") set(h("span", { class: "chip-line chip-fail", role: "status" }, `not fetched: ${reason ?? "the download did not finish"}`), word(again, confirm, { dataset: { act: "full-media" } }));
+    else set(word(ask, confirm, { dataset: { act: "full-media" } }));
+  }
+  draw();
+  return box;
+}
+
+function mediaFor(f, repaint) {
   const fig = h("figure", { class: "loupe-media" });
   const alt = [f.title, f.mood?.length ? f.mood.join(", ") : "", f.summary ?? ""].filter(Boolean).join(". ");
-  const fresh = isFresh(f);
   if (f.type === "text" || f.type === "prompt") {
-    const text = f.sections?.text || f.sections?.page || f.title;
-    fig.append(h("div", { class: "loupe-text title" }, text));
+    fig.append(h("div", { class: "loupe-text title" }, f.sections?.text || f.sections?.page || f.title));
     return fig;
   }
-  if ((f.type === "voice" || f.type === "audio") && f.urls?.original) {
-    fig.append(h("audio", { class: "loupe-audio", controls: true, src: f.urls.original, "aria-label": f.title }));
+  if ((f.type === "voice" || f.type === "audio") && !f.urls?.original) {
+    fig.append(frameButton(f).querySelector(".wave"));
+    return fig;
+  }
+  if (f.type === "voice" || f.type === "audio") {
+    fig.append(frameButton(f).querySelector(".wave"), h("audio", { class: "loupe-audio", controls: true, src: f.urls.original, "aria-label": f.title }));
     if (f.sections?.transcript) fig.append(h("p", { class: "loupe-transcript note" }, f.sections.transcript));
     return fig;
   }
-  // Most captures are screen recordings and short clips; loop them silently like a GIF instead of showing one still frame.
-  // Reduced motion keeps the static thumb below, same as every other view.
-  if (f.type === "video" && f.state !== "latent" && f.urls?.original && !reduced()) {
-    const video = h("video", {
-      class: "loupe-video",
-      src: f.urls.original,
-      poster: f.urls.thumb ?? undefined,
-      autoplay: true,
-      loop: true,
-      muted: true,
-      playsinline: true,
-      preload: "auto",
-      draggable: "false",
-      "aria-label": alt,
-    });
-    video.muted = true;
-    // WCAG 2.2.2: an auto-looping clip needs a way to pause it.
-    const toggle = h("button", { type: "button", class: "quiet loupe-video-toggle", "aria-label": "Pause", "aria-pressed": "false" }, icon("pause"));
-    toggle.addEventListener("click", () => {
-      if (video.paused) video.play();
-      else video.pause();
-    });
-    video.addEventListener("play", () => {
-      toggle.setAttribute("aria-label", "Pause");
-      toggle.setAttribute("aria-pressed", "false");
-      clear(toggle);
-      toggle.append(icon("pause"));
-    });
-    video.addEventListener("pause", () => {
-      toggle.setAttribute("aria-label", "Play");
-      toggle.setAttribute("aria-pressed", "true");
-      clear(toggle);
-      toggle.append(icon("play"));
-    });
-    const box = h("div", { class: `loupe-print${f.state === "failed" ? " is-failed" : ""}`, dataset: { state: f.state }, style: { "--ar": aspectOf(f) } }, video, toggle);
-    fig.append(box);
-    return fig;
-  }
-  const src = f.urls?.thumb ?? (f.type === "image" || f.type === "screenshot" ? f.urls?.original : null);
-  if (!src || f.state === "latent") {
-    fig.append(
-      h("div", { class: "loupe-matte", role: "img", "aria-label": frameName(f), style: { "--ar": aspectOf(f) } }, fresh ? null : h("span", { class: "dom" }, sourceHost(f))),
-    );
-    return fig;
-  }
-  const img = h("img", { class: "loupe-img", alt, src, draggable: "false" });
-  const box = h("div", { class: `loupe-print${f.state === "developing" ? " is-developing" : ""}${f.state === "failed" ? " is-failed" : ""}`, dataset: { state: f.state }, style: { "--ar": aspectOf(f) } }, img);
-  img.addEventListener("load", () => {
-    if (img.naturalWidth && setAspect(f.uid, img.naturalWidth / img.naturalHeight)) box.style.setProperty("--ar", aspectOf(f));
-  });
+  const src = f.state === "latent" ? null : f.urls?.thumb ?? (f.type === "image" || f.type === "screenshot" ? f.urls?.original : null);
+  const box = h("div", { class: `loupe-print${src ? "" : " loupe-matte"}`, dataset: { state: f.state }, style: { "--ar": aspectOf(f) } });
   fig.append(box);
-  const big = f.urls?.original;
-  if (big && big !== src && (f.type === "image" || f.type === "screenshot")) {
-    const pre = new Image();
-    pre.onload = () => {
-      img.src = big;
-    };
-    pre.src = big;
+  if (!src) {
+    box.setAttribute("role", "img");
+    box.setAttribute("aria-label", frameName(f));
+  } else {
+    const img = h("img", { class: "loupe-img", alt, src, draggable: "false" });
+    img.addEventListener("load", () => {
+      if (img.naturalWidth && setAspect(f.uid, img.naturalWidth / img.naturalHeight)) box.style.setProperty("--ar", aspectOf(f));
+    });
+    box.append(img);
+    const big = f.urls?.original;
+    if (big && big !== src && (f.type === "image" || f.type === "screenshot")) {
+      const pre = new Image();
+      pre.onload = () => {
+        img.src = big;
+      };
+      pre.src = big;
+    }
   }
+  if (playable(f)) clipPrint(f, box);
+  else if (f.type === "video" && f.source?.url && f.state !== "latent") box.append(chip(fullMedia(f, { ask: "keep the video", lead: [() => hostLink(f)], onKept: () => playable(f) && repaint() })));
   return fig;
 }
 
 function flip(layer, originRect) {
   if (!originRect || reduced()) return;
-  const target = layer.querySelector(".loupe-print, .loupe-matte");
+  const target = layer.querySelector(".loupe-print");
   if (!target || !target.animate) return;
   const to = target.getBoundingClientRect();
   if (!to.width || !originRect.width) return;
@@ -128,52 +189,104 @@ function kv(label, ...content) {
   return [h("dt", {}, label), h("dd", {}, content)];
 }
 
-function groupsBlock(f, all, rerender) {
-  const mine = new Map(all.map((s) => [s.slug, s]));
-  const wrap = h("div", { class: "groups-block", dataset: { groups: "" } });
-  const list = h("ul", { class: "group-list", role: "list" });
-  for (const slug of f.strips ?? []) {
-    const s = mine.get(slug);
-    list.append(
-      h("li", { dataset: { group: slug } }, [
-        h("a", { href: `#/group/${encodeURIComponent(slug)}`, class: "group-name" }, s?.title ?? slug),
-        s?.fixer ? h("span", { class: "why" }, `why here: ${s.fixer}`) : null,
-        h("button", { type: "button", class: "link", "aria-label": `take this out of ${s?.title ?? slug}`, onclick: async () => {
-          try {
-            const next = await patch(`/api/clips/${encodeURIComponent(f.uid)}`, { strips_remove: [slug] });
-            applyAnswer(f, next);
-            remember(f);
-            dropStripCache();
-            rerender();
-          } catch (e) {
-            say(e.message, { assertive: true });
-          }
-        } }, "not in this group"),
-      ]),
-    );
-  }
-  if (!(f.strips ?? []).length) list.append(h("li", { class: "meta" }, "not in a group yet"));
-  const input = h("input", { type: "text", class: "group-input", placeholder: "add to a group", "aria-label": "Add to a group", list: "group-options", autocomplete: "off", spellcheck: "false", maxlength: "80" });
-  const options = h("datalist", { id: "group-options" }, all.filter((s) => !(f.strips ?? []).includes(s.slug)).map((s) => h("option", { value: s.title })));
-  input.addEventListener("keydown", async (e) => {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    const name = input.value.trim();
-    if (!name) return;
+function groupsBlock(f, all, save) {
+  const by = new Map(all.map((s) => [s.slug, s]));
+  const mine = f.strips ?? [];
+  const list = h("ul", { class: "group-list", role: "list", "aria-label": "Groups" }, mine.map((slug, i) => {
+    const s = by.get(slug);
+    const title = s?.title ?? slug;
+    return h("li", { dataset: { group: slug } }, [
+      h("a", { href: `#/group/${encodeURIComponent(slug)}`, class: "group-name", "aria-description": s?.fixer ?? null, dataset: { tip: s?.fixer ?? null } }, title),
+      cross(`Take this out of ${title}`, () => save({ strips_remove: [slug] }, { line: "group", at: i, said: `Taken out of ${title}.`, undo: { strips_add: [slug] } }), { class: "x-quiet", dataset: { act: "ungroup", tip: "Take out" } }),
+    ]);
+  }));
+  const add = adder("group", "Add to a group", { class: "group-input", placeholder: "group", list: "group-options", submit: (name) => {
     const known = all.find((s) => s.title.toLowerCase() === name.toLowerCase() || s.slug === name);
-    try {
-      const next = await patch(`/api/clips/${encodeURIComponent(f.uid)}`, { strips_add: [known ? known.slug : name] });
-      applyAnswer(f, next);
-      remember(f);
-      dropStripCache();
-      announce(`Added to ${known?.title ?? name}.`);
-      rerender();
-    } catch (err) {
-      say(err.message, { assertive: true });
+    save({ strips_add: [known ? known.slug : name] }, { add: "group" }).then((ok) => ok && announce(`Added to ${known?.title ?? name}.`));
+  } });
+  return h("div", { class: "groups-block", dataset: { groups: "", line: "group" } }, [list, ...add, h("datalist", { id: "group-options" }, all.filter((s) => !mine.includes(s.slug)).map((s) => h("option", { value: s.title })))]);
+}
+
+const MOODS = 4;
+// Undo gives the former list back. An automatic one is asked for again first, so that it stays automatic when the answer is the same.
+const undoLook = (f, key) => {
+  const was = { [key]: key === "palette" ? f.palette.map((x) => `#${hexOf(x)}`) : [...f.mood] };
+  if (f[`${key}_by`] === "owner") return [was];
+  const list = String(f[key]);
+  return [{ [key]: null }, () => (String(f[key] ?? []) === list ? null : was)];
+};
+function lookBlock(f, save) {
+  const mood = f.mood ?? [];
+  const auto = ["palette", "mood"].filter((k) => f[`${k}_by`] === "owner");
+  return h("div", { class: "loupe-look" }, [
+    // Words and sound have no colours of their own, so nothing is asked for there.
+    !f.palette?.length && ["text", "prompt", "voice", "audio"].includes(f.type) ? null : hexRow(f, {
+      change: (palette) => save({ palette }, { add: "colour" }),
+      remove: (palette, hex, at) => save({ palette }, { line: "colour", at, said: `Removed #${hex}.`, undo: undoLook(f, "palette") }),
+    }),
+    h("div", { class: "chip-set", dataset: { line: "mood" } }, [
+      h("div", { class: "chip-set mood", role: "list", "aria-label": "Mood" }, mood.map((m, at) =>
+        h("span", { class: "chip", role: "listitem", dataset: { mood: m } }, [h("span", {}, m), cross(`Remove mood ${m}`, () => save({ mood: mood.filter((x) => x !== m) }, { line: "mood", at, said: `Removed ${m}.`, undo: undoLook(f, "mood") }))]),
+      )),
+      ...(mood.length < MOODS ? adder("mood", "Add a mood", { class: "mood-field", placeholder: "mood", maxlength: "30", submit: (v) => save({ mood: [...mood, v.toLowerCase()] }, { add: "mood" }) }) : []),
+      auto.length ? h("button", { type: "button", class: "x", dataset: { act: "automatic", tip: "Automatic again" }, "aria-label": "Set colours and mood automatically again", onclick: () => save(Object.fromEntries(auto.map((k) => [k, null])), { add: null, line: "mood", at: 0 }) }, icon("again")) : null,
+    ]),
+  ]);
+}
+
+// The project reads as a line and is a field when it is clicked.
+function projectLine(f, save) {
+  const btn = h("button", { type: "button", class: `meta loupe-for click-edit${f.for ? "" : " is-empty"}`, "aria-label": f.for ? `for ${f.for}, change the project` : "for a project", dataset: { act: "project", tip: f.for ? null : "For a project" }, onclick: () => {
+    btn.hidden = true;
+    input.hidden = false;
+    input.focus();
+    input.select();
+  } }, f.for ? `for ${f.for}` : "for…");
+  const close = (back) => {
+    if (input.hidden) return;
+    input.value = f.for ?? "";
+    btn.hidden = false;
+    if (back) btn.focus();
+    input.hidden = true;
+  };
+  const done = (back) => {
+    const v = input.value.trim();
+    if (v === (f.for ?? "")) return close(back);
+    save({ for: v || null }, back ? { focus: "[data-act=project]" } : {});
+  };
+  const input = h("input", { type: "text", class: "field for-field", hidden: true, value: f.for ?? "", placeholder: "for a project", "aria-label": "For a project", list: "project-options", autocomplete: "off", spellcheck: "false", maxlength: "80", onblur: () => input.isConnected && !input.hidden && done(false), onkeydown: (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      done(true);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      close(true);
     }
-  });
-  wrap.append(list, h("div", { class: "group-add" }, input, options));
-  return wrap;
+  } });
+  const options = h("datalist", { id: "project-options" });
+  input.addEventListener("focus", async () => {
+    const r = await get("/api/projects").catch(() => ({ items: [] }));
+    options.replaceChildren(...r.items.map((p) => h("option", { value: p })));
+  }, { once: true });
+  return [btn, input, options];
+}
+
+// Name, moment, project: the three facts a person would say, in that order. The context line may be a page with its address.
+function whatBlock(f, save) {
+  const ctx = contextOf(f);
+  const host = f.source?.url ? sourceHost(f) : "";
+  const same = ctx.text && ctx.text === f.title;
+  const facts = [
+    ctx.text && !same ? (ctx.href ? h("a", { href: ctx.href, target: "_blank", rel: "noopener noreferrer", class: "context-link" }, ctx.text) : ctx.text) : null,
+    shortDate(f.captured_at),
+    host && !(ctx.href && !same && new URL(ctx.href).host.replace(/^www\./, "") === host) ? h("a", { href: f.source.url, target: "_blank", rel: "noopener noreferrer", class: "src-link" }, host) : null,
+  ].filter(Boolean);
+  return h("div", { class: "loupe-what" }, [
+    ["text", "prompt"].includes(f.type) && (f.sections?.text || f.title).trim() === f.title ? null : h("p", { class: "label loupe-title" }, f.title),
+    h("p", { class: "meta loupe-kept" }, facts.flatMap((x, i) => (i ? [" · ", x] : [x]))),
+    ...projectLine(f, save),
+  ]);
 }
 
 async function handedOut(f, holder) {
@@ -193,12 +306,12 @@ async function handedOut(f, holder) {
       const when = shortDate(s.created_at);
       lines.push(
         h("li", {}, [
-          h("a", { href: `#/sheets/${encodeURIComponent(s.id)}` }, [s.harness.replace(/-/g, " "), " · ", when, s.task_head ? ` · “${s.task_head}”` : ""]),
+          h("a", { href: `#/sheets/${encodeURIComponent(s.id)}` }, `${s.harness.replace(/-/g, " ")}, ${when}`),
           verdict ? h("span", { class: "meta" }, ` · ${verdict === "used" ? "used" : "not this"}`) : null,
         ]),
       );
     }
-    holder.append(h("dt", {}, "handed out"), h("dd", {}, h("ul", { class: "handed", role: "list" }, lines)));
+    holder.append(h("dt", {}, "handed to"), h("dd", {}, h("ul", { class: "handed", role: "list" }, lines)));
   } catch {
     /* sheets are optional here */
   }
@@ -214,71 +327,28 @@ function wordsBlock(raw) {
   const toggle = h("button", { type: "button", class: "link", dataset: { act: "words-more" }, "aria-expanded": "false", onclick: () => {
     const open = toggle.getAttribute("aria-expanded") !== "true";
     toggle.setAttribute("aria-expanded", String(open));
-    toggle.textContent = open ? "less" : "all of it";
+    toggle.textContent = open ? "less" : "more";
     text.textContent = open ? full : short;
     text.classList.toggle("is-full", open);
-  } }, "all of it");
+  } }, "more");
   wrap.append(toggle);
   return wrap;
 }
 
-function fullMediaBlock(f) {
-  const wrap = h("span", { class: "fullmedia" });
-  const eligible = f.source?.url && f.assets?.full_media !== true && ["page", "video", "screenshot", "image"].includes(f.type);
-  if (f.assets?.full_media === true) {
-    wrap.append("full media kept");
-    return wrap;
-  }
-  wrap.append("link and thumbnail kept");
-  if (!eligible) return wrap;
-  const ask = h("button", { type: "button", class: "link", dataset: { act: "full-media" }, onclick: () => {
-    wrap.after(confirm);
-    confirm.hidden = false;
-    ask.setAttribute("aria-expanded", "true");
-    confirm.querySelector("button")?.focus();
-  }, "aria-expanded": "false" }, "get full media");
-  const confirm = h("div", { class: "confirm", role: "group", "aria-label": "Get full media", hidden: true, dataset: { confirm: "full-media" } }, [
-    h("p", {}, "For my own reference only. The source's terms still apply."),
-    h("p", { class: "confirm-actions" }, [
-      h("button", { type: "button", class: "link", dataset: { act: "confirm-full-media" }, onclick: async () => {
-        try {
-          await post(`/api/clips/${encodeURIComponent(f.uid)}/full-media`, { confirm: true });
-          confirm.hidden = true;
-          say("Fetching it. It will be here when it is in.");
-        } catch (e) {
-          confirm.hidden = true;
-          say(e instanceof ApiError && e.status === 501 ? "This build cannot fetch full media yet." : e.message, { assertive: true });
-        }
-        ask.setAttribute("aria-expanded", "false");
-        ask.focus();
-      } }, "get it"),
-      h("button", { type: "button", class: "link", onclick: () => {
-        confirm.hidden = true;
-        ask.setAttribute("aria-expanded", "false");
-        ask.focus();
-      } }, "not now"),
-    ]),
-  ]);
-  wrap.append(" · ", ask);
-  return wrap;
-}
-
 // Everything operational, behind one closed disclosure. The choice to open it holds while stepping through frames.
-let aboutOpen = false;
-function aboutBlock(f) {
+let detailsOpen = false;
+function detailsBlock(f, claudeRow) {
   const facts = h("dl", { class: "facts" });
   const said = wordsBlock(f.sections?.text_seen);
   if (said) facts.append(...kv("words in it", said));
-  if (f.source?.context) facts.append(...kv("context", f.source.context));
-  if (f.for) facts.append(...kv("kept for", f.for));
+  if (f.source?.url && f.type !== "video" && ["page", "screenshot", "image"].includes(f.type)) facts.append(...kv("original", fullMedia(f, { ask: "get full size" })));
   facts.append(
-    ...kv("source", f.source?.url ? [h("a", { href: f.source.url, target: "_blank", rel: "noopener noreferrer", class: "src-link" }, sourceHost(f) || f.source.url), " · ", fullMediaBlock(f)] : "file kept"),
     ...kv("file", h("span", { class: "path", dataset: { path: "" } }, showPath(f.path)), " ", h("button", { type: "button", class: "link", dataset: { act: "copy-path" }, onclick: () => copyText(f.path).then(() => say("Copied.", { ms: 1400 })) }, "copy path")),
-    ...kv("processing", cloudBlock(f, { onChange: (n) => Object.assign(f, n) })),
+    ...kv("Claude", claudeRow),
   );
-  const box = h("details", { class: "about", dataset: { about: "" }, open: aboutOpen || null }, [h("summary", {}, [icon("next", "ic-s"), "about this frame"]), facts]);
+  const box = h("details", { class: "about", dataset: { about: "" }, open: detailsOpen || null }, [h("summary", {}, "details"), facts]);
   box.addEventListener("toggle", () => {
-    aboutOpen = box.open;
+    detailsOpen = box.open;
   });
   handedOut(f, facts);
   return box;
@@ -292,8 +362,8 @@ export async function renderLoupe(layer, uid, ctx) {
     clear(layer);
     layer.append(
       h("div", { class: "view loupe", dataset: { view: "loupe" } }, [
-        h("h1", { class: "vh", tabindex: "-1" }, "Loupe"),
-        h("div", { class: "loupe-bar" }, backControl(backLabel(ctx.from ?? "#/table"), ctx.close)),
+        h("h1", { class: "vh", tabindex: "-1" }, "Image"),
+        h("div", { class: "loupe-bar" }, backTo(ctx.from ?? "#/table", ctx.close)),
         h("p", { class: "note" }, e.status === 404 ? "This frame is not in the library." : e.message),
       ]),
     );
@@ -305,38 +375,58 @@ export async function renderLoupe(layer, uid, ctx) {
 
   const all = await strips().catch(() => []);
   const from = ctx.from ?? "#/table";
-  const rowName = ctx.rowKey === "fresh" ? "fresh" : all.find((s) => s.slug === ctx.rowKey)?.title ?? (ctx.rowKey === "lead" ? null : ctx.rowKey ? "this row" : null);
   const i = ctx.row.indexOf(f.uid);
   const bar = h("div", { class: "loupe-bar" }, [
-    backControl(backLabel(from), ctx.close),
-    ctx.row.length > 1 && rowName
-      ? h("div", { class: "loupe-step", role: "group", "aria-label": `Frames in ${rowName}` }, [
-          h("button", { type: "button", class: "quiet", "aria-label": `Previous in ${rowName}`, disabled: i <= 0, onclick: () => ctx.step(-1), dataset: { step: "prev" } }, icon("back")),
-          h("span", { class: "meta" }, rowName),
-          h("button", { type: "button", class: "quiet", "aria-label": `Next in ${rowName}`, disabled: i < 0 || i >= ctx.row.length - 1, onclick: () => ctx.step(1), dataset: { step: "next" } }, icon("next")),
+    backTo(from, ctx.close),
+    ctx.row.length > 1
+      ? h("div", { class: "loupe-step", role: "group", "aria-label": "Next to this one" }, [
+          iconButton("back", "Previous", () => ctx.step(-1), { disabled: i <= 0, dataset: { step: "prev" } }),
+          iconButton("next", "Next", () => ctx.step(1), { disabled: i < 0 || i >= ctx.row.length - 1, dataset: { step: "next" } }),
         ])
-      : h("span"),
-    h("span", { class: "meta loupe-kept" }, `kept ${shortDate(f.captured_at)}`),
+      : null,
   ]);
 
   const side = h("div", { class: "loupe-side" });
-  const paint = () => {
+  // `then` says where focus goes, and what the quiet line says and undoes.
+  const save = async (body, then = {}) => {
+    try {
+      remember(applyAnswer(f, await patch(`/api/clips/${encodeURIComponent(f.uid)}`, body)));
+      if (body.strips_add || body.strips_remove) dropStripCache();
+      paint();
+      if (then.focus) side.querySelector(then.focus)?.focus();
+      if (then.add) openAdd(side, then.add);
+      if (then.line) focusLine(side, then.line, then.at);
+      if (then.said) say(then.said, { action: "undo", ms: 10_000, onaction: async () => {
+        for (const step of [then.undo].flat()) {
+          const b = typeof step === "function" ? step() : step;
+          if (b && !(await save(b, { line: then.line, at: then.at }))) return;
+        }
+      } });
+      return true;
+    } catch (e) {
+      say(e.message, { assertive: true });
+      return false;
+    }
+  };
+  function paint() {
+    const claude = claudeParts(f, all);
     clear(side);
-    side.append(noteEditor(f));
-    if (f.state === "failed") side.append(h("p", { class: "meta fail-line" }, "I couldn't read this one. It is kept. taste doctor says why."));
+    const status = [];
+    if (f.state === "failed") status.push(h("p", { class: "meta fail-line" }, "Couldn't develop. It is kept; taste doctor says why."));
     else if (isFresh(f)) {
       const stuck = Date.now() - Date.parse(f.captured_at) > STUCK_MS;
-      side.append(h("p", { class: "meta developing-line" }, stuck ? ["still developing on this Mac. If it never does: ", h("code", {}, "taste reindex --enrich-missing")] : "still developing on this Mac"));
+      status.push(h("p", { class: "meta developing-line" }, stuck ? ["still developing. If it never does: ", h("code", {}, "taste reindex --enrich-missing")] : "still developing"));
     }
-    const hexes = hexRow(f);
-    const mood = f.mood?.length ? h("p", { class: "label mood" }, f.mood.join(" · ")) : null;
-    if (hexes || mood) side.append(h("div", { class: "loupe-look" }, hexes, mood));
-    side.append(h("div", { class: "loupe-sort" }, groupsBlock(f, all, paint), tagsBlock(f, { onChange: (n) => Object.assign(f, n) })));
     side.append(
-      aboutBlock(f),
-      h("div", { class: "loupe-foot" }, h("button", { type: "button", class: "quiet let-go", dataset: { act: "let-go" }, onclick: () => letGo(f.uid, { after: ctx.close }) }, "let go")),
+      noteEditor(f),
+      whatBlock(f, save),
+      ...status,
+      claude.mark,
+      lookBlock(f, save),
+      h("div", { class: "loupe-sort" }, [groupsBlock(f, all, save), tagsBlock(f)]),
+      h("div", { class: "loupe-foot" }, [detailsBlock(f, claude.row), h("button", { type: "button", class: "word let-go", dataset: { act: "let-go" }, onclick: () => letGo(f.uid, { after: ctx.close }) }, "let go")]),
     );
-  };
+  }
   paint();
 
   // A playing <video> can keep decoding after its node is gone until the DOM element is garbage collected; stop it now,
@@ -347,13 +437,13 @@ export async function renderLoupe(layer, uid, ctx) {
     v.load();
   }
   clear(layer);
-  const root = h("div", { class: "view loupe", dataset: { view: "loupe" } }, [h("h1", { class: "vh", tabindex: "-1" }, f.title), bar, h("div", { class: "loupe-grid" }, [mediaFor(f), side])]);
+  const root = h("div", { class: "view loupe", dataset: { view: "loupe" } }, [h("h1", { class: "vh", tabindex: "-1" }, f.title), bar, h("div", { class: "loupe-grid" }, [mediaFor(f, () => renderLoupe(layer, uid, ctx)), side])]);
   layer.append(root);
   layer.scrollTop = 0;
   const first = !layer.dataset.shown;
   layer.dataset.shown = "1";
   if (first) flip(layer, ctx.originRect);
-  announce(`${f.title}, ${f.type}`);
+  announce(`${f.title}, ${f.type === "video" ? "clip" : f.type}`);
 }
 
 export async function letGo(uid, { after } = {}) {

@@ -154,7 +154,7 @@ describe("other contexts", () => {
     expect(frameFiles(sb).length).toBe(0);
   });
 
-  test("image, link and video keep their own address and the page they came from", async () => {
+  test("image, link and video keep their own address and the title and address of the page they came from", async () => {
     const r = await callHost(sb, EXTENSION_ORIGIN, [
       page({ kind: "image", src: "https://cdn.example.com/p/dusk.jpg", url: "https://cdn.example.com/p/dusk.jpg" }),
       page({ kind: "link", src: "https://example.org/essay", url: "https://example.org/essay" }),
@@ -163,9 +163,28 @@ describe("other contexts", () => {
     expect(r.replies.map((x) => x.ok)).toEqual([true, true, true]);
     const frames = frameFiles(sb).map((f) => frameOf(f).fm);
     const by = (u: string) => frames.find((f) => f.source.url === u)!;
-    expect(by("https://cdn.example.com/p/dusk.jpg").source.context).toBe("https://example.com/dusk-poster");
+    expect(by("https://cdn.example.com/p/dusk.jpg").source.context).toBe("Dusk Poster \u00b7 https://example.com/dusk-poster");
+    expect(by("https://example.org/essay").source.context).toBe("Dusk Poster \u00b7 https://example.com/dusk-poster");
     expect(by("https://example.org/essay").captured_via).toBe("extension");
     expect(by("https://www.youtube.com/watch?v=abc").type).toBe("video");
+  });
+
+  test("without a page title the context is the page address", async () => {
+    await callHost(sb, EXTENSION_ORIGIN, [page({ kind: "link", src: "https://example.org/essay", url: "https://example.org/essay", title: "" })]);
+    expect(frameOf(frameFiles(sb)[0]!).fm.source.context).toBe("https://example.com/dusk-poster");
+  });
+
+  test("a long title gives way to the address, and a long address loses its query, never its end", async () => {
+    const long = `https://example.com/p?q=${"x".repeat(400)}`;
+    await callHost(sb, EXTENSION_ORIGIN, [
+      page({ kind: "link", src: "https://example.org/a", url: "https://example.org/a", title: "Dusk ".repeat(100) }),
+      page({ kind: "link", src: "https://example.org/b", url: "https://example.org/b", page_url: long }),
+    ]);
+    const frames = frameFiles(sb).map((f) => frameOf(f).fm);
+    const context = (u: string): string => frames.find((f) => f.source.url === u)!.source.context;
+    expect(context("https://example.org/a").length).toBeLessThanOrEqual(300);
+    expect(context("https://example.org/a")).toEndWith(" \u00b7 https://example.com/dusk-poster");
+    expect(context("https://example.org/b")).toBe("Dusk Poster \u00b7 https://example.com/p");
   });
 
   test("an image given as a data: URL is stored as an image file", async () => {
@@ -175,6 +194,8 @@ describe("other contexts", () => {
     const { fm } = frameOf(frameFiles(sb)[0]!);
     expect(fm.type).toBe("image");
     expect(fm.assets.original).toMatch(/^assets\/.+\/original\.png$/);
+    expect(fm.source.url).toBe("https://example.com/dusk-poster");
+    expect(fm.source.context).toBe("Dusk Poster \u00b7 https://example.com/dusk-poster");
   });
 
   test("a note is written to the frame", async () => {

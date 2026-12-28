@@ -104,15 +104,15 @@ describe("extension with host access (test copy)", { skip: !HAVE_CHROME && "Chro
     assert.match(filter, /grayscale\(1\)/);
   });
 
-  test("the mark is quiet: it holds for about 1.6 s, then fades out and removes itself", async () => {
+  test("the mark is quiet: it holds for about 6 s, long enough to add a line, then fades out and removes itself", async () => {
     await open(3);
     await quota();
     await activeTabKeep();
     await mark().waitFor({ state: "visible", timeout: 1000 });
     const t0 = performance.now();
-    await page.locator("lightwell-mark").waitFor({ state: "detached", timeout: 4000 });
+    await page.locator("lightwell-mark").waitFor({ state: "detached", timeout: 9000 });
     const held = performance.now() - t0;
-    assert.ok(held > 1200 && held < 3000, `held ${Math.round(held)} ms`);
+    assert.ok(held > 5500 && held < 7600, `held ${Math.round(held)} ms`);
   });
 
   test("context menu: selection, image, link and video are kept with what they point at and where they were seen", async () => {

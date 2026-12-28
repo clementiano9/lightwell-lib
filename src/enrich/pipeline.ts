@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import { openDb } from "../cache/db.ts";
 import { indexOne } from "../cache/indexer.ts";
 import { CliError, EXIT } from "../core/errors.ts";
+import { cloudChoice, groupCloud, wantsCloud } from "../core/group-cloud.ts";
 import { readFrameFile, splitBody } from "../core/frame.ts";
 import { applyDaemonPatch } from "../core/merge.ts";
 import type { Paths } from "../core/paths.ts";
@@ -176,7 +177,7 @@ export async function enrichFrame(paths: Paths, file: string, opts: EnrichOption
   const first = readFrameFile(file);
   const uid = String(first.fm.uid);
   const id = basename(file).replace(/\.md$/, "");
-  const wantCloud = first.fm.cloud === "on";
+  const wantCloud = wantsCloud(cloudChoice(groupCloud(paths), first.fm));
   const plan = STAGES.filter((s) => s.name !== "cloud" || wantCloud);
   const planNames = plan.map((s) => s.name);
 
@@ -189,6 +190,8 @@ export async function enrichFrame(paths: Paths, file: string, opts: EnrichOption
     if (force.has(s.name) || st === undefined) dirty.add(s.name);
     else if (st.startsWith("error:") && opts.retryErrors) dirty.add(s.name);
     else if (RETRIABLE_SKIP.test(st) && opts.retrySkips) dirty.add(s.name);
+    // A skipped cloud stage that is wanted again (a group or the owner said so) is tried again.
+    else if (s.name === "cloud" && st.startsWith("skip:")) dirty.add(s.name);
   }
   const toRun = planRun(plan, dirty);
 

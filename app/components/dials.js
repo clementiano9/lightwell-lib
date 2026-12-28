@@ -9,7 +9,6 @@ const KINDS = {
     ends: ["warm", "cool"],
     off: "any colour",
     sign: -1,
-    tip: "Slide to fade the frames that don't match. Colour runs warm to cool.",
     words: (d) => (d > 0 ? (d > 0.3 ? "warm" : "a little warm") : d < -0.3 ? "cool" : "a little cool"),
   },
   brightness: {
@@ -18,7 +17,6 @@ const KINDS = {
     ends: ["dusk", "noon"],
     off: "any light",
     sign: 1,
-    tip: "Slide to fade the frames that don't match. Light runs dusk to noon.",
     words: (d) => (d > 0 ? (d > 0.3 ? "noon" : "a little bright") : d < -0.3 ? "dusk" : "a little dark"),
   },
 };
@@ -33,7 +31,6 @@ export class LwDial extends HTMLElement {
     this.spec = KINDS[kind];
     if (!this.spec) return;
     this.kind = kind;
-    this.title = this.spec.tip;
     this.input = h("input", {
       type: "range",
       min: "0",
@@ -41,7 +38,6 @@ export class LwDial extends HTMLElement {
       step: "0.01",
       value: String(this.position(dials[kind])),
       "aria-label": this.spec.label,
-      title: this.spec.tip,
       dataset: { dial: kind },
     });
     this.append(

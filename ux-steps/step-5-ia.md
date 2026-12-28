@@ -505,3 +505,59 @@ Exit 0 when all ok, 1 when any line says look; `--json` for scripts. The same ch
 **Type taxonomy (frontmatter `type`).** page, image, screenshot, video, voice, text, file. Shown in the Loupe and in sheets, never as a filter on the Table.
 
 **Next.** Step 6 wireframes these screens and states; Step 7 styles finish, rows and the owner voice without film skeuomorphism.
+
+---
+
+## M8, 2026-12-25: a quieter structure
+
+Clement: "too much text in the UI looks amateurish even with a very good foundation" and "presently videos don't play on the home screen I think they should". His words win over the lines named here. Review and reasons: `step-8-evaluation.md`, M8. Pictures of the result: `step-6c-m8-mock.html`.
+
+### Structure
+
+```
+Lightwell
+|-- bar on every view: wordmark . search . colour and light [icon] . clips [icon, only when the view has one] . deep . sheets . settings
+|-- Table [/]            lead + fresh as one block . pinned groups, one row each that scrolls sideways . sweep link, only on sweep day
+|-- Image page [/loupe/:id]   covers the bar as well
+|-- Deep [/deep]         groups not on the table . months . sweep
+|   `-- Search [/deep?q=&type=]   kind filter . matching groups . keep as group . one endless wall
+|-- Group [/group/:slug]
+|-- Sweep, Sheets
+|-- Settings [/settings]  one page: library . privacy . capture . AI tools . about
+`-- Setup, empty table, gate
+```
+
+### Changed rules
+
+| Rule | Was | Now | Reason |
+|---|---|---|---|
+| 1 app map, top bar | Search, two labelled sliders, Sheets, Settings | The sliders sit behind one icon, with the words "colour and light" beside it from 960 px (corrected 2026-12-27). Deep joins the bar. | The sliders were 6 words on every screen. Deep was only at the foot of the Table, so it took a full scroll to reach (URD-06, URD-07). |
+| 2.1 fixed order | Lead, Fresh, pinned, Deep handle | Lead with Fresh beside it in a block of fixed height, then pinned (corrected 2026-12-27: the first group no longer joins the block, because it then moved with every keep). The handle goes. On sweep day the foot carries one link, "this week's sweep". | The handle repeated two bar links. Order is still fixed (LS-01 to LS-07 stand). |
+| FR-04 | One row that scrolls sideways, ends with "earlier ones are in Deep" | Up to 24 frames, two rows that scroll sideways beside the lead. No end line. (Corrected 2026-12-27.) | What he kept this week is the reason to look; Deep is in the bar (URD-02, EG-03). |
+| LF-01 to LF-03 labels | "from the shelf", "just developed", "the first one" as visible headings; "open" and "put back" as links | His note stands above the lead as its caption. The source moment stands under it, or alone when there is no note. The old labels stay as accessible names. The picture opens itself; put back is an icon that is always in view. | The note is the only line on the Table that is his (DR-24, EG-05). |
+| PG-04 | As many frames as fit, plus a sideways scroll | One row that scrolls sideways, up to 24 frames, at the taller M8 height; the edge cuts the last print shown. A row keeps its place. Next and previous on the image page follow the whole row. The name opens the group. | Corrected 2026-12-25. M8 first made it one full row and cited DR-23, but DR-23 asks for no counts or badges and says nothing about rows. The full row left 8 to 10 frames in reach at 1440 px and 2 to 4 at 390 px, where 18 were in reach before, so browsing lost more than the edge gained (URD-06). |
+| PG-08 | Why, tags, rename, regroup, unpin on hover | One pin icon, always in view; why on hover or focus. A pencil beside the pin renames in place (corrected 2026-12-27). Regrouping happens in the group: the name and the reason are edited by a click on them, and the pencil there only turns on the crosses that take images out. | Five items for one hover; three are done once (DR-17 kept). |
+| 2.9, no pins | The two largest groups plus a 17-word note | The two groups with their pin icon visible, no note. | The icon is the invitation. Replaces the note chosen in `DECISIONS.md`, Step 8 taste call 1. |
+| DP-02 | One row per month and "open the month" | Three full rows per month. The month name opens the rest, with a chevron when there is more. | Same action, no sentence. |
+| DP-05 | "closest" heading, "show more", 50 results at most | No heading, endless scroll on `offset`, kind filter from `types`. | Order says closest first. Plan 13.2. |
+| 6 Settings | Six sections, each a screen | One page. Sweep joins library. `/settings/:section` scrolls to that section. | 765 words over six screens for about twenty facts. |
+| 7 naming | "back to the table", "about this frame", "keep as a group", "groups not on the table" | "table", "details", "keep as group", no heading | One word does the job in place. |
+| 7 "Type ... never as a filter on the Table" | No type filter anywhere | A filter in search only: all, pictures, clips, pages, words, voice. Only kinds that are present, no counts. | DR-20; the Table still has none. |
+
+### Where the plan's new controls live (section 13)
+
+| Control | Place | Visible words |
+|---|---|---|
+| Type filter | Search bar row, only when more than one kind matches. `image` and `screenshot` are "pictures", `text` and `prompt` are "words". | 1 per kind |
+| Endless results | Scroll. Two pages are fetched ahead; nothing is said at the end. | 0 |
+| "For" project | Image page, under the name: "for beat tape". A click makes it a field, with suggestions from `/api/projects`. Empty: "for…". | 1 when empty |
+| Context line | Image page, first part of the line under the name. On the Table, the lead's caption when it has no note. | the context itself |
+| `?note=1` | The note takes focus with its line in the live colour. No message. | 0 |
+| Sent to Claude | Image page, always outside details, icon and words. Three states: "goes to Claude" (on, waiting), "sent to Claude" (sent or returned), nothing (stayed here). | 3 |
+| Group's Claude choice | Group, in details: "Send to Claude: when I choose, always, never". When it is always, the head shows the icon and "goes to Claude". | 0 in the head unless always |
+| Sent images | Settings, privacy: "12 times, last on 24 Dec". Before the first: "nothing yet". | 6 |
+| Tag reasons | Under the tag on hover, focus and click. Esc closes. | 0 at rest |
+| Mood and palette editing | In place on the image page, with no mode. A mood word is a chip with its cross; a swatch shows its cross on hover or focus, always on touch. A plus at the end of the line opens the field there. An icon makes both automatic again when `mood_by` or `palette_by` is the owner. | 0 at rest |
+| Tags and groups | The same: a tag is a chip with its cross, a group shows its cross on hover or focus, a plus ends each line. Removing offers undo for ten seconds. The mode of the first M8 build is withdrawn (Clement, 2026-12-25). | 0 at rest |
+| Full media | On the picture: link, then "keep the video"; one rights line on click (DR-14); "fetching"; or the reason in the failed colour and "try again". Kept needs no words: it plays. | 2 at rest |
+| Asking for references | Settings, AI tools, Claude Code: "asks when it needs references". With the every-prompt install: "gets references on every design prompt". | 5 |

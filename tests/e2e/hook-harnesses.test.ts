@@ -63,16 +63,23 @@ describe("codex-prompt and codex-session (same JSON as Claude Code)", () => {
     expect((await hook("codex-prompt", prompt("design a warm landing hero"), { TASTE_STATE: "/nonexistent/state" })).code).toBe(0);
   });
 
-  test("a design prompt nothing is close to prints the stamp and the same record, for the codex harness", async () => {
+  test("a design prompt nothing is close to is silent and recorded, for the codex harness", async () => {
     warmFrames();
-    const out = (await hook("codex-prompt", prompt("design an underwater poster in deep ocean blue", { hook_event_name: "UserPromptSubmit" }))).json<any>();
-    expect(out.systemMessage).toBe("Lightwell: no close references, run `taste why`");
-    expect(out.hookSpecificOutput.hookEventName).toBe("UserPromptSubmit");
+    const r = await hook("codex-prompt", prompt("design a xylograph zeppelin crest", { hook_event_name: "UserPromptSubmit" }));
+    expect(r.code).toBe(0);
+    expect(r.stdout).toBe("");
     expect(readDecision(pathsOf(sb))).toMatchObject({ harness: "codex", event: "UserPromptSubmit", fired: true });
   });
 
-  test("session card for a UI folder: SessionStart output without a systemMessage", async () => {
+  test("one sheet per session", async () => {
+    warmFrames();
+    expect((await hook("codex-prompt", prompt("design a warm landing hero"))).stdout).not.toBe("");
+    expect((await hook("codex-prompt", prompt("design a warm landing hero again"))).stdout).toBe("");
+  });
+
+  test("session card for a project folder: SessionStart output without a systemMessage", async () => {
     demoLibrary();
+    seedFrame(pathsOf(sb), { title: "Kept for ui", fm: { for: "ui" } });
     const dir = uiFolder();
     const out = (await hook("codex-session", JSON.stringify({ hook_event_name: "SessionStart", source: "startup", session_id: "s2", cwd: dir, model: "gpt-5", transcript_path: null }))).json<any>();
     expect(out.systemMessage).toBeUndefined();
@@ -107,19 +114,14 @@ describe("gemini-before-agent", () => {
     }
   });
 
-  test("an empty library and a library with nothing close both say so, with the BeforeAgent event name", async () => {
+  test("an empty library and a library with nothing close are both silent, and recorded under BeforeAgent", async () => {
     const empty = await hook("gemini-before-agent", prompt("design a warm landing hero"));
     expect(empty.code).toBe(0);
-    expect(empty.json<any>()).toEqual({
-      systemMessage: "Lightwell: library is empty, nothing to hand over",
-      hookSpecificOutput: { hookEventName: "BeforeAgent", additionalContext: "Lightwell: library is empty, nothing to hand over" },
-    });
+    expect(empty.stdout).toBe("");
     expect(readEvents(pathsOf(sb)).some((e) => e.e === "digest" && e.harness === "gemini-cli" && e.injected === false)).toBe(true);
 
     warmFrames();
-    const far = (await hook("gemini-before-agent", prompt("design an underwater poster in deep ocean blue"))).json<any>();
-    expect(far.systemMessage).toBe("Lightwell: no close references, run `taste why`");
-    expect(far.hookSpecificOutput.hookEventName).toBe("BeforeAgent");
+    expect((await hook("gemini-before-agent", prompt("design a xylograph zeppelin crest"))).stdout).toBe("");
     expect(readDecision(pathsOf(sb))).toMatchObject({ harness: "gemini-cli", event: "BeforeAgent", fired: true });
   });
 });
@@ -127,6 +129,7 @@ describe("gemini-before-agent", () => {
 describe("cursor-session", () => {
   test("the plan's line: {cwd} in, additional_context starting with the stamp out", async () => {
     demoLibrary();
+    seedFrame(pathsOf(sb), { title: "Kept for ui", fm: { for: "ui" } });
     const dir = uiFolder();
     const r = await hook("cursor-session", JSON.stringify({ cwd: dir }));
     expect(r.code).toBe(0);
@@ -140,13 +143,14 @@ describe("cursor-session", () => {
 
   test("Cursor's own input has workspace_roots and no cwd", async () => {
     demoLibrary();
+    seedFrame(pathsOf(sb), { title: "Kept for site", fm: { for: "site" } });
     const dir = uiFolder("site");
     const input = { session_id: "c1", is_background_agent: false, composer_mode: "agent", hook_event_name: "sessionStart", cursor_version: "2.0", workspace_roots: ["", dir, "/other"], user_email: null, transcript_path: null };
     const out = (await hook("cursor-session", JSON.stringify(input))).json<any>();
     expect(out.additional_context.startsWith("Lightwell:")).toBe(true);
   });
 
-  test("a folder that is not UI work, no folder at all and bad input print nothing", async () => {
+  test("a folder with nothing kept for it, no folder at all and bad input print nothing", async () => {
     demoLibrary(20);
     const plain = join(sb.root, "plain");
     mkdirSync(plain, { recursive: true });

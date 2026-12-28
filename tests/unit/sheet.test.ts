@@ -292,8 +292,9 @@ describe("building a digest from a library", () => {
     writeFileSync(join(paths.library, "strips", "quiet-cards.md"), stringifyDoc({ lightwell: 1, slug: "quiet-cards", title: "quiet cards", pinned: true, order: 0, by: "owner", fixer: null, created_at: isoLocal(new Date()) }, "", STRIP_KEY_ORDER));
     const db = open(paths);
     try {
-      const r = await buildDigest(db, paths, DEFAULT_CONFIG, { prompt: "design a zebra crossing", harness: "claude-code", event: "UserPromptSubmit" });
-      expect(r.gated).toBe(true);
+      // A hook stays silent when no frame is close; asked on purpose (gate off), pinned frames stand in.
+      expect((await buildDigest(db, paths, DEFAULT_CONFIG, { prompt: "design a zebra crossing", harness: "claude-code" })).frames).toEqual([]);
+      const r = await buildDigest(db, paths, DEFAULT_CONFIG, { prompt: "design a zebra crossing", harness: "claude-code", gate: false });
       expect(r.frames[0]!.title).toBe("Rose card");
       expect(r.frames).toHaveLength(3);
       expect(r.frames[0]!.uid).toBe(a.uid);
@@ -318,11 +319,12 @@ describe("building a digest from a library", () => {
     writeFileSync(join(paths.library, "strips", "quiet-cards.md"), stringifyDoc({ lightwell: 1, slug: "quiet-cards", title: "quiet cards", pinned: true, order: 0, by: "owner", fixer: null, created_at: isoLocal(new Date()) }, "", STRIP_KEY_ORDER));
     const db = open(paths);
     try {
-      const digest = await buildDigest(db, paths, DEFAULT_CONFIG, { prompt: "design a zebra crossing", harness: "claude-code", event: "UserPromptSubmit" });
+      const digest = await buildDigest(db, paths, DEFAULT_CONFIG, { prompt: "design a zebra crossing", harness: "claude-code", gate: false });
       expect(digest.frames.map((f) => f.title)).toEqual(["Rose card"]);
       for (const gone of ["Loud purple home", "Rejected twice", "Rejected once"]) expect(digest.text).not.toContain(gone);
 
-      const card = buildSessionCard(db, paths, { cwd: join(sb.root, "site"), harness: "claude-code" })!;
+      expect(buildSessionCard(db, paths, { cwd: join(sb.root, "site"), harness: "claude-code" })).toBeNull();
+      const card = buildSessionCard(db, paths, { cwd: join(sb.root, "quiet-cards"), harness: "claude-code" })!;
       const lines = card.text.split("\n").filter((l) => /^\d\. /.test(l));
       expect(lines.map((l) => l.split(" | ")[0]!.slice(3))).toEqual(["Rose card"]);
       for (const gone of ["Loud purple home |", "Rejected twice |", "Rejected once |"]) expect(card.text).not.toContain(gone);

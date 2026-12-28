@@ -20,7 +20,9 @@ const FAKE_BIN = join(ROOT, "tests", "fixtures", "bin", "fake-yt-dlp");
 const sorted = (v: any): any => (Array.isArray(v) ? v.map(sorted) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
 const canon = (file: string) => JSON.stringify(sorted(readJson(file)), null, 2);
 
-const install = (args: string[] = [], env: Record<string, string> = {}) => taste(sb, ["install", "claude", "--home", sb.fakeHome, "--mcp-mode", "direct", "--bin", FAKE_BIN, ...args], { env });
+const plain = (args: string[] = [], env: Record<string, string> = {}) => taste(sb, ["install", "claude", "--home", sb.fakeHome, "--mcp-mode", "direct", "--bin", FAKE_BIN, ...args], { env });
+// The merge rules are exercised with both hooks, so these installs opt in to the per-prompt one.
+const install = (args: string[] = [], env: Record<string, string> = {}) => plain(["--every-prompt", ...args], env);
 const uninstall = (args: string[] = [], env: Record<string, string> = {}) => taste(sb, ["uninstall", "claude", "--home", sb.fakeHome, ...args], { env });
 const ours = (file: string, event: string) => readJson(file).hooks[event].flatMap((g: any) => g.hooks).filter((h: any) => / hook claude-/.test(h.command));
 
@@ -128,7 +130,7 @@ describe("taste install claude", () => {
     const other = join(sb.root, "bin dir", "taste");
     mkdirSync(join(sb.root, "bin dir"));
     writeFileSync(other, "#!/bin/sh\n", { mode: 0o755 });
-    expect((await taste(sb, ["install", "claude", "--home", sb.fakeHome, "--mcp-mode", "direct", "--bin", other])).code).toBe(0);
+    expect((await taste(sb, ["install", "claude", "--home", sb.fakeHome, "--mcp-mode", "direct", "--bin", other, "--every-prompt"])).code).toBe(0);
     const hooks = ours(settingsOf(), "UserPromptSubmit");
     expect(hooks).toHaveLength(1);
     expect(hooks[0].command).toBe(`'${other}' hook claude-prompt`);
@@ -246,7 +248,7 @@ describe("taste install claude", () => {
     expect(once.startsWith(mine + "\n<!-- lightwell:start v1")).toBe(true);
     expect(once.endsWith("<!-- lightwell:end -->\n")).toBe(true);
     expect(once).toContain("search_references");
-    expect(once).toContain("Lightwell: N references, run taste why");
+    expect(once).toContain("Do not ask for bug fixes");
     expect(once).toContain(sb.home);
     expect(once.length).toBeLessThan(900);
     expect(once.split("lightwell:start").length - 1).toBe(1);
@@ -278,9 +280,9 @@ describe("taste install claude", () => {
   test("doctor calls an install without the CLAUDE.md block partial and says what is missing", async () => {
     await install();
     const status = async () => (await taste(sb, ["doctor", "--json", "--home", sb.fakeHome])).json<any>().integrations.find((i: any) => i.harness === "claude");
-    expect(await status()).toMatchObject({ status: "installed", detail: "hooks, skill, mcp, instructions block" });
+    expect(await status()).toMatchObject({ status: "installed", every_prompt: true, detail: "hooks, skill, mcp, instructions block; every-prompt mode on" });
     writeFileSync(claudeMdOf(), "# mine\n");
-    expect(await status()).toMatchObject({ status: "partial", detail: "missing: instructions block" });
+    expect(await status()).toMatchObject({ status: "partial", detail: "missing: instructions block; every-prompt mode on" });
   });
 
   test("CLAUDE_CONFIG_DIR moves settings, skills and .claude.json together", async () => {
@@ -291,6 +293,39 @@ describe("taste install claude", () => {
     expect(existsSync(join(cfg, "skills", "lightwell", "SKILL.md"))).toBe(true);
     expect(existsSync(join(cfg, ".claude.json"))).toBe(true);
     expect(existsSync(join(cfg, "CLAUDE.md"))).toBe(true);
+  });
+});
+
+describe("the per-prompt hook is opt-in", () => {
+  const claudeRow = async () => (await taste(sb, ["doctor", "--json", "--home", sb.fakeHome])).json<any>().integrations.find((i: any) => i.harness === "claude");
+
+  test("a plain install writes the session hook only, stays that way on a re-run, and doctor calls it installed", async () => {
+    expect((await plain()).code).toBe(0);
+    await plain();
+    expect(Object.keys(readJson(settingsOf()).hooks)).toEqual(["SessionStart"]);
+    expect(await claudeRow()).toMatchObject({ status: "installed", every_prompt: false, detail: "hooks, skill, mcp, instructions block; every-prompt mode off" });
+  });
+
+  test("a plain re-install removes a prompt hook left by an older install and keeps foreign ones", async () => {
+    cpSync(FIXTURE_HOME, sb.fakeHome, { recursive: true });
+    const before = canon(settingsOf());
+    await install();
+    const r = await plain(["--json"]);
+    expect(r.json<any>().notes.join(" ")).toContain("removed the per-prompt hook");
+    expect(ours(settingsOf(), "UserPromptSubmit")).toHaveLength(0);
+    expect(ours(settingsOf(), "SessionStart")).toHaveLength(1);
+    expect(readJson(settingsOf()).hooks.UserPromptSubmit[0].hooks).toHaveLength(2);
+    await uninstall();
+    expect(canon(settingsOf())).toBe(before);
+  });
+
+  test("uninstall removes both hooks, and --every-prompt is refused for anything but install claude", async () => {
+    await install();
+    expect((await uninstall()).code).toBe(0);
+    expect(readdirSync(sb.fakeHome)).toEqual([]);
+    expect((await taste(sb, ["install", "all", "--home", sb.fakeHome, "--every-prompt"])).code).toBe(2);
+    expect((await taste(sb, ["install", "codex", "--home", sb.fakeHome, "--every-prompt"])).code).toBe(2);
+    expect((await uninstall(["--every-prompt"])).code).toBe(2);
   });
 });
 

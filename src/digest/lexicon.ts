@@ -46,6 +46,17 @@ export const ENGINEERING_AFTER: ReadonlySet<string> = new Set([
   "tradeoff", "tradeoffs", "rationale",
 ]);
 
+// Words that place a prompt in code or housekeeping, where "colour", "layout" or "theme" rarely mean a visual decision.
+export const ENGINEERING_CONTEXT: ReadonlySet<string> = new Set([
+  "error", "errors", "bug", "bugs", "test", "tests", "ci", "log", "logs", "cache", "cli", "repo", "repository", "commit", "commits", "readme",
+  "ids", "sql", "database", "daemon", "papers",
+]);
+// A design verb or a thing that is only ever drawn outweighs the engineering words around it.
+export const DESIGN_VERBS: ReadonlySet<string> = new Set(["design", "designing", "redesign", "redesigning", "restyle", "restyling"]);
+export const VISUAL_THINGS: ReadonlySet<string> = new Set(["logo", "logos", "wordmark", "wordmarks", "poster", "posters", "mockup", "mockups", "moodboard", "moodboards", "illustration", "illustrations"]);
+// Names that borrow a design word.
+export const NOT_DESIGN_COMPOUNDS: readonly RegExp[] = [/\bvisual studio\b/g, /\bcover letters?\b/g, /\bdesign engineers?\b/g];
+
 // Phrases that settle it with one match even though their words are weak alone.
 export const DESIGN_PHRASES: readonly RegExp[] = [
   /\blooks? and feel\b/,

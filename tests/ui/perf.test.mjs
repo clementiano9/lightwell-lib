@@ -39,7 +39,7 @@ describe("setup and performance", () => {
       // a bounded page: the Table does not grow with the library
       const { page, context } = await openApp(browser, app);
       const frames = await page.locator("[data-view=table] button.frame").count();
-      assert.ok(frames <= 1 + 24 + 7 * 18, `${frames} frames on the table`);
+      assert.ok(frames <= 1 + 24 + 7 * 24, `${frames} frames on the table`);
       await context.close();
     } finally {
       await app.stop();
@@ -52,11 +52,26 @@ describe("setup and performance", () => {
       const { page, context } = await openApp(browser, app);
       await page.waitForSelector("[data-view=setup]");
       assert.equal(await page.evaluate(() => location.hash), "#/setup");
-      await page.waitForSelector("[data-doctor] .check");
+      await page.waitForSelector("[data-doctor]");
+      const doc = (await app.api("GET", "/api/doctor")).json;
+      const said = (await page.locator("[data-doctor]").innerText()).replace(/\s+/g, " ").trim();
+      const missing = Object.entries(doc.tools).filter(([, v]) => v.status !== "ok");
+      if (missing.length || !doc.fts5 || doc.index_md !== "ok") assert.notEqual(said, "all good");
+      else assert.equal(said, "all good");
+      assert.doesNotMatch(said, /library|daemon/, "what works is not listed");
+      // a problem is said in full
+      await page.route(/\/api\/doctor$/, async (route) => {
+        const res = await route.fetch();
+        await route.fulfill({ response: res, json: { ...(await res.json()), index_md: "missing", fts5: false } });
+      });
+      await page.reload();
+      await page.waitForSelector("html[data-ready]");
+      await go(page, "#/setup");
+      await page.waitForSelector("[data-doctor=look] .check");
       const lines = await page.locator("[data-doctor] .check").evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, " ").trim()));
-      for (const name of ["library", "daemon", "helper", "index"]) assert.ok(lines.some((l) => l.startsWith(name)), `${name}: ${lines.join(" | ")}`);
-      assert.ok(lines.find((l) => l.startsWith("library")).includes("ok"));
-      assert.ok(lines.find((l) => l.startsWith("daemon")).includes("ok"));
+      assert.ok(lines.some((l) => l === "index INDEX.md is missing"), lines.join(" | "));
+      assert.ok(lines.some((l) => l.startsWith("search ")), lines.join(" | "));
+      await page.unroute(/\/api\/doctor$/);
       await shot(page, "setup");
       await page.goto(`${app.base}/`);
       await page.waitForSelector("html[data-ready]");
@@ -93,7 +108,6 @@ describe("setup and performance", () => {
       await page.locator(".rail a", { hasText: "done" }).click();
       await page.waitForSelector("[data-step=done]");
       assert.match(await page.locator("[data-view=setup]").innerText(), /The table is set\./);
-      assert.match(await page.locator("[data-view=setup]").innerText(), /taste doctor/);
       await page.locator("[data-act=to-table]").click();
       await page.waitForSelector("[data-view=table]:not([hidden])");
       await context.close();
@@ -107,17 +121,28 @@ describe("setup and performance", () => {
     try {
       const { page, context } = await openApp(browser, app, { hash: "#/settings" });
       await page.waitForSelector("[data-view=settings] .setting");
-      const sections = await page.locator(".settings-nav a").evaluateAll((els) => els.map((e) => e.textContent));
-      assert.deepEqual(sections, ["Library", "Privacy", "Capture", "AI tools", "Sweep", "About"]);
+      const sections = await page.locator(".settings-section h2").allInnerTexts();
+      assert.deepEqual(sections, ["library", "privacy", "capture", "AI tools", "about"]);
       assert.match(await page.locator("[data-path]").first().innerText(), /lib$/);
-      await go(page, "#/settings/privacy");
-      await page.waitForSelector("[data-section=privacy]");
-      assert.match(await page.locator(".settings-body").innerText(), /Everything is processed on this Mac\./);
-      await go(page, "#/settings/about");
-      await page.waitForSelector("[data-act=run-checks]");
+      assert.match(await page.locator("[data-section=privacy]").innerText(), /Sent to Claude\s+nothing yet/);
+      const copies = await page.locator("[data-copies]").evaluateAll((e) => e.map((x) => [x.getAttribute("aria-label"), x.dataset.copies]));
+      for (const [name, text] of copies) {
+        if (/^taste install/.test(text)) assert.equal(name, "Copy the install command");
+        else if (/^taste (export|import)/.test(text)) assert.match(name, /^Copy the (export|import) command$/);
+        else assert.equal(name, "Copy the path");
+      }
+      assert.ok(copies.length >= 4);
+      for (const id of ["privacy", "about"]) {
+        await go(page, `#/settings/${id}`);
+        await page.waitForFunction((k) => document.activeElement?.id === `set-${k}`, id);
+        const box = await page.locator(`[data-section=${id}]`).boundingBox();
+        assert.ok(box.y >= 0 && box.y < page.viewportSize().height, `${id} is in view`);
+      }
+      const asked = page.waitForRequest(/\/api\/doctor$/);
       await page.locator("[data-act=run-checks]").click();
-      await page.waitForFunction(() => document.querySelector("[data-doctor] .check"));
-      assert.match(await page.locator("[data-doctor]").innerText(), /library/);
+      await asked;
+      await page.waitForFunction(() => !document.querySelector("[data-act=run-checks]").disabled);
+      assert.match(await page.locator("[data-doctor]").innerText(), /\w/);
       await shot(page, "settings");
       await context.close();
     } finally {

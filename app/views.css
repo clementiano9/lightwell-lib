@@ -1,4 +1,4 @@
-/* Views: frames, ledges, the table. Loupe, deep, sheets, sweep, groups and settings follow below. */
+/* Views: frames, ledges, the table. The image page is in loupe.css; the other pages are in pages.css. */
 
 /* ---------- text colour by role class (the roles themselves are in type.css) ---------- */
 .display { color: var(--ink); }
@@ -16,8 +16,8 @@ code { font: inherit; color: var(--ink); }
   position: relative;
   display: block;
   flex: none;
-  height: var(--row-h);
-  aspect-ratio: var(--ar, 1.33);
+  width: 100%;
+  height: 100%;
   padding: 0;
   border: 0;
   border-radius: var(--radius-frame);
@@ -28,12 +28,25 @@ code { font: inherit; color: var(--ink); }
   container-type: inline-size;
   transition: opacity var(--dur-dial) var(--ease-out);
 }
-.frame img {
+.frame img, .frame video {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   transition: filter var(--dur-develop) var(--ease-settle), opacity var(--dur-develop) var(--ease-settle);
 }
+/* A clip lies over its own still and fades in when it moves. While it is still, a small mark says it can. */
+.frame video { opacity: 0; transition: opacity var(--dur-reveal) var(--ease-out); }
+.frame.is-playing video { opacity: 1; }
+.corner { position: absolute; z-index: 3; left: 8px; bottom: 8px; display: grid; place-items: center; width: 24px; height: 24px; color: var(--ink); background: var(--glass); border-radius: var(--radius-control); transition: opacity var(--dur-reveal) var(--ease-out); }
+.corner .ic { width: 16px; height: 16px; }
+.is-playing .corner { opacity: 0; }
+/* Prints without a picture: words are set, a voice is drawn. */
+.frame:has(.said), .frame:has(.wave) { background: var(--glass); text-align: left; }
+.said { position: absolute; inset: 0; padding: var(--sp-4); color: var(--ink); overflow: hidden; overflow-wrap: anywhere; }
+.wave { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 3px; color: var(--ink-2); }
+.wave i { width: 2px; background: currentColor; border-radius: 1px; }
 .frame::before {
   content: "";
   position: absolute;
@@ -55,6 +68,8 @@ code { font: inherit; color: var(--ink); }
   pointer-events: none;
 }
 .frame[data-state="latent"] { filter: grayscale(1); }
+.frame[data-state="latent"]:has(.said, .wave) { background: var(--latent); }
+.frame[data-state="latent"] .said, .frame[data-state="latent"] .wave { color: var(--latent-ink); }
 .frame[data-state="latent"]::after { opacity: calc(var(--frame-grain-opacity) * 2); }
 .frame[data-state="developing"] img, .frame.developing-in img { filter: var(--developing-filter); opacity: var(--developing-opacity); }
 .frame[data-state="failed"]::after { background-image: none; background-color: var(--failed-veil); opacity: 1; mix-blend-mode: normal; }
@@ -80,92 +95,65 @@ code { font: inherit; color: var(--ink); }
   .frame .dom.fail { left: 6px; right: auto; top: 6px; bottom: 8px; writing-mode: vertical-rl; transform: rotate(180deg); text-overflow: clip; }
 }
 
-/* ---------- ledges and rows ---------- */
-.ledge { margin-bottom: var(--gap-ledge); }
-.ledge-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px var(--sp-4); margin-bottom: var(--sp-3); min-height: 26px; }
-.ledge-name { color: var(--ink); }
+/* ---------- ledges and walls ---------- */
+.ledge { min-width: 0; margin-bottom: var(--gap-ledge); }
+.ledge-head { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; min-height: 36px; margin-bottom: var(--sp-2); }
+.ledge-head > .ib { margin-block: -2px; }
+.ledge-name { color: var(--ink); min-width: 0; }
 .ledge-link { color: var(--ink); }
-.ledge-link:hover { text-decoration: none; }
-.ledge-head:hover .ledge-link { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--rule); }
-.fixer {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px var(--sp-4);
-  align-items: baseline;
-  color: var(--ink-3);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--dur-reveal) var(--ease-out);
+.ledge-link:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--ink-3); }
+/* The name keeps its room; the reason gives way first. */
+.why { flex: 0 1000 auto; min-width: 0; margin-left: var(--sp-1); color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Shown when the head is pointed at or has focus; Esc hides it again. */
+.quiet-until { opacity: 0; transition: opacity var(--dur-reveal) var(--ease-out); }
+.ledge-head:hover .quiet-until, .ledge-head:focus-within .quiet-until { opacity: 1; }
+.ledge-head.dismissed .quiet-until { opacity: 0; }
+@media (hover: none) {
+  .why.quiet-until { opacity: 1; }
 }
-.fixer .why { color: var(--ink-2); }
-.ledge-head:hover .fixer { opacity: 1; pointer-events: auto; transition-delay: 300ms; }
-.ledge-head:focus-within .fixer { opacity: 1; pointer-events: auto; transition-delay: 0ms; }
-.ledge-head.dismissed .fixer { opacity: 0; pointer-events: none; }
-.rename {
-  color: var(--ink);
-  background: transparent;
-  border: 0;
-  border-bottom: var(--hairline) solid var(--live);
-  padding: 0 2px;
-  min-width: 12ch;
-  outline: none;
+@media (hover: none) and (max-width: 599px) {
+  .ledge-head:has(> .why) { flex-wrap: wrap; row-gap: 0; }
+  .ledge-head > .why { flex: 1 0 100%; max-width: 100%; margin-left: 0; }
 }
+.rename { color: var(--ink); background: transparent; border: 0; border-bottom: var(--hairline) solid var(--live); padding: 0; min-width: 12ch; outline: none; }
 
-.row {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--gap-frame);
-  margin: 0 calc(-1 * var(--gutter));
-  padding: 6px var(--gutter) 8px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-padding-inline: var(--gutter);
-  scrollbar-width: thin;
-  scrollbar-color: var(--rule) transparent;
-}
-.row-end { flex: none; display: flex; align-items: center; height: var(--row-h); padding: 0 var(--sp-6) 0 var(--sp-2); white-space: nowrap; }
-.empty-row, .quiet-note { max-width: var(--measure); padding: var(--sp-2) 0 var(--sp-6); }
+/* components/wall.js sets every place and size; full rows of a wall end on the right edge. */
+.wall, .lead-frame { position: relative; }
+.wall > li, .lead-frame > li { position: absolute; }
+.wall > li.over { display: none; }
+/* A group is one row that goes on sideways, out to the edge of the page. The padding keeps focus rings whole. */
+.wall.row { margin: -6px calc(-1 * var(--gutter)); padding: 6px var(--gutter); overflow: auto hidden; overscroll-behavior-x: contain; scroll-padding-inline: var(--gutter); scrollbar-width: none; }
+.wall.row.fits { overflow: visible; }
+.wall.row::after { content: ""; position: absolute; top: 0; left: var(--row-end, 0); width: 1px; height: 1px; }
+.empty-row { padding: var(--sp-2) 0; }
 
-/* ---------- table: lead frame ---------- */
-.lead { margin-bottom: var(--gap-ledge); padding-top: var(--sp-2); }
-.lead > .label { display: block; margin-bottom: var(--sp-3); color: var(--ink-3); }
-.lead-grid { display: grid; grid-template-columns: fit-content(41.66%) minmax(0, 1fr); gap: var(--sp-8); align-items: start; }
-.lead-frame { width: fit-content; max-width: 100%; }
-.lead-frame .frame {
-  --lead-h: min(360px, 44vh);
-  height: auto;
-  max-width: 100%;
-  width: min(calc(var(--lead-h) * var(--ar, 1.33)), 560px);
+/* ---------- table: the opening block ---------- */
+.opening { display: grid; column-gap: var(--gap-frame); grid-template-rows: auto auto; margin-bottom: var(--gap-ledge); }
+.opening > section { display: grid; grid-template-rows: subgrid; grid-row: 1 / 3; margin: 0; min-width: 0; }
+.opening .ledge-head, .lead-head { align-self: end; min-height: 38px; margin-bottom: 0; padding-bottom: 6px; }
+.lead-head { display: flex; flex-direction: column; justify-content: flex-end; }
+.lead-head .note, .lead-source { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.lead-source { color: var(--ink-2); }
+.opening .wall { align-self: start; }
+.opening[data-mode="beside"] .wall.row { margin-left: -6px; padding-left: 6px; scroll-padding-left: 6px; }
+.opening[data-mode="stack"], .opening[data-mode="stack"] > section { display: block; }
+.opening[data-mode="stack"] > section + section { margin-top: var(--sp-6); }
+.lead-slot { display: grid; place-items: center; width: 100%; height: 100%; padding: var(--sp-4); text-align: center; border: var(--hairline) dashed var(--rule); border-radius: var(--radius-frame); }
+/* No hover means no tip, so an icon that is not common knowledge shows its word. */
+@media (hover: none) {
+  .ib.putback { top: auto; bottom: 8px; display: inline-flex; gap: 4px; width: auto; padding: 0 8px; }
+  .ib.putback::after { content: "put back"; }
+  .putback .ic { width: 16px; height: 16px; }
 }
-.lead-slot { width: calc(min(360px, 44vh) * 1.5); max-width: 100%; aspect-ratio: 1.5; border: var(--hairline) dashed var(--rule); border-radius: var(--radius-frame); }
-.lead-words { align-self: start; max-width: 40ch; }
-.lead-words > * { margin: 0 0 var(--sp-3); }
-.lead-words .note { max-width: 34ch; }
-.pal { display: inline-flex; gap: 3px; }
-.pal .sw { display: block; width: 14px; height: 10px; border-radius: 1px; box-shadow: inset 0 0 0 1px var(--frame-edge); }
-.lead-actions { display: flex; gap: var(--sp-6); padding-top: var(--sp-1); }
-
-/* ---------- table: the deep handle ---------- */
-.handle {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--sp-6);
-  padding: var(--sp-4) 0 0;
-  border-top: var(--hairline) solid var(--rule);
-  margin-top: var(--sp-6);
-}
-.handle a { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--ink-3); padding: 4px 2px; }
-.handle a:hover { color: var(--ink); text-decoration: none; }
-.handle-sweep { color: var(--ink-2); }
+.table-foot { margin-top: calc(-1 * var(--sp-3)); }
 
 /* ---------- empty table ---------- */
-.empty-table { max-width: 520px; margin: 14vh auto 0; }
+.table-view > .empty-table { max-width: 520px; margin: 22vh auto 0; }
 .empty-table .display { margin-bottom: var(--sp-3); }
-.empty-table .note { margin-bottom: var(--sp-8); }
 .ways { margin: 0 0 var(--sp-6); display: grid; gap: var(--sp-2); color: var(--ink-2); }
 .way-key { color: var(--ink); }
-.empty-table > p.meta { margin-top: var(--sp-3); }
+.keep-ways { margin-top: var(--sp-4); }
+.keep-ways li { display: grid; grid-template-columns: 150px 1fr; }
 
 /* ---------- drop target: a hairline, nothing else ---------- */
 .app.dropping { outline: 1px dashed var(--live); outline-offset: -8px; }
@@ -175,18 +163,10 @@ code { font: inherit; color: var(--ink); }
 .gate .display { margin-bottom: var(--sp-3); }
 .gate .note { margin-bottom: var(--sp-8); }
 .gate-line { color: var(--ink-2); }
-.banner { margin: 0; padding: var(--sp-2) var(--gutter); color: var(--failed); border-top: var(--hairline) solid var(--rule); }
+.banner { position: relative; z-index: 30; margin: 0; background: var(--glass); padding: var(--sp-2) var(--gutter); color: var(--failed); border-top: var(--hairline) solid var(--rule); }
 
 /* ---------- narrow window ---------- */
-@media (max-width: 959px) {
-  .lead-grid { grid-template-columns: minmax(0, 1fr); gap: var(--sp-6); }
-  .lead-frame .frame { --lead-h: min(260px, 36vh); }
-}
 @media (max-width: 599px) {
-  /* The fixer note wraps at this width; lying over the row's top edge keeps it from reserving an empty band while hidden. */
-  .ledge-head { position: relative; }
-  .ledge-head .fixer { position: absolute; left: 0; right: 0; top: 100%; z-index: 3; padding: var(--sp-1) 0 var(--sp-2); background: var(--glass); }
   .view { padding-bottom: var(--sp-12); }
-  .ledge { margin-bottom: var(--gap-ledge); }
-  .empty-table { margin-top: 8vh; }
+  .table-view > .empty-table { margin-top: 12vh; }
 }

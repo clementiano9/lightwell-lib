@@ -75,8 +75,9 @@ b5() {
   expect "non-design prompt output bytes" 0 "$(printf '%s' "$SQL" | "$TASTE" hook claude-prompt | wc -c | tr -d ' ')"
   echo 'not json' | "$TASTE" hook claude-prompt >/dev/null; expect "bad json exit" 0 "$?"
   TASTE_STATE=/nonexistent "$TASTE" hook claude-prompt < tests/fixtures/hook-design.json >/dev/null; expect "missing state exit" 0 "$?"
-  mkdir -p "$TASTE_STATE/ui" && touch "$TASTE_STATE/ui/app.css"
-  expect "session card" true "$(printf '{"hook_event_name":"SessionStart","source":"startup","session_id":"t2","cwd":"%s"}' "$TASTE_STATE/ui" | "$TASTE" hook claude-session | jq -r '.hookSpecificOutput.additionalContext|startswith("Lightwell:")')"
+  local group; group=$(basename "$(find "$TASTE_HOME/strips" -name '*.md' | sort | head -n 1)" .md)
+  mkdir -p "$TASTE_STATE/$group"
+  expect "session card" true "$(printf '{"hook_event_name":"SessionStart","source":"startup","session_id":"t2","cwd":"%s"}' "$TASTE_STATE/$group" | "$TASTE" hook claude-session | jq -r '.hookSpecificOutput.additionalContext|startswith("Lightwell:")')"
   local line; line=$(bun scripts/bench-hook.ts --n 50 | tail -n 1)
   case "$line" in *" PASS "*) ;; *) bad="$bad${bad:+; }$line" ;; esac
   verdict "stamp, silence on non-design, fail-open, session card; $line"
@@ -115,7 +116,7 @@ b8() {
   rm -rf "${FAKE_HOME:?}/.claude" "${FAKE_HOME:?}/.claude.json"
   cp -R tests/fixtures/home/. "$FAKE_HOME/" 2>/dev/null
   jq -S . "$FAKE_HOME/.claude/settings.json" > "$TASTE_STATE/before.json"
-  "$TASTE" install claude --home "$FAKE_HOME" --mcp-mode direct >/dev/null && "$TASTE" install claude --home "$FAKE_HOME" --mcp-mode direct >/dev/null
+  "$TASTE" install claude --home "$FAKE_HOME" --mcp-mode direct --every-prompt >/dev/null && "$TASTE" install claude --home "$FAKE_HOME" --mcp-mode direct --every-prompt >/dev/null
   expect "one hook after two installs" 1 "$(jq '[.hooks.UserPromptSubmit[].hooks[]|select(.command|test(" hook claude-prompt$"))]|length' "$FAKE_HOME/.claude/settings.json")"
   expect "mcp entry" mcp "$(jq -r '.mcpServers.lightwell.args[0]' "$FAKE_HOME/.claude.json")"
   "$TASTE" uninstall claude --home "$FAKE_HOME" >/dev/null

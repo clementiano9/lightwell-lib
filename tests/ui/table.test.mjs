@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, test } from "./_node.mjs";
-import { axeRun, go, launch, openApp, serious, shot, startApp } from "./_harness.mjs";
+import { axeRun, go, launch, openApp, openDials, serious, shot, startApp } from "./_harness.mjs";
 
 describe("table", () => {
   let browser;
@@ -13,7 +13,7 @@ describe("table", () => {
     app = await startApp({ frames: 120 });
     // the shelf frame gets a note so its note and source line can be checked
     const shelf = (await app.api("GET", "/api/shelf")).json;
-    if (shelf) await app.api("PATCH", `/api/clips/${shelf.uid}`, { note: "the way the hero bleeds off the edge" });
+    if (shelf) await app.api("PATCH", `/api/clips/${shelf.uid}`, { note: "the way the hero bleeds off the edge", context: "from the evening walk" });
   });
   after(async () => {
     await browser?.close();
@@ -32,23 +32,25 @@ describe("table", () => {
     await context.close();
   });
 
-  test("the structure is fixed: lead, fresh, pinned rows, deep handle", async () => {
+  test("the structure is fixed: lead, fresh, pinned rows, and the drawer in the top bar", async () => {
     const { page, context } = await openApp(browser, app);
-    const order = await page.evaluate(() => [...document.querySelectorAll("[data-view=table] > section, [data-view=table] > div")].map((e) => e.dataset.shelf !== undefined ? "shelf" : e.dataset.ledge ?? e.className));
+    const order = await page.evaluate(() => [...document.querySelectorAll("[data-view=table] section")].map((e) => e.dataset.shelf !== undefined ? "shelf" : e.dataset.ledge));
     assert.equal(order[0], "shelf");
     assert.equal(order[1], "fresh");
-    assert.equal(order[order.length - 1], "deep");
+    assert.equal(order.length, 5, "and nothing else");
+    assert.equal(await page.locator('.places a[data-place="deep"]').getAttribute("href"), "#/deep");
     assert.equal(order.filter((x) => x === "pinned").length, 3);
     await context.close();
   });
 
-  test("the shelf shows the note and the source line", async () => {
+  test("the shelf shows the owner's note and the moment it was kept, set once, and its name to a screen reader", async () => {
     const { page, context } = await openApp(browser, app);
     const shelf = page.locator("[data-shelf]");
     await shelf.waitFor();
-    assert.equal(await shelf.locator("#lead-h").innerText(), "from the shelf");
+    assert.equal(await shelf.locator("#lead-h").textContent(), "from the shelf");
     assert.match(await shelf.locator("[data-note]").innerText(), /hero bleeds/);
-    assert.match(await shelf.locator(".lead-source").innerText(), /\w+/);
+    assert.equal((await shelf.innerText()).replace("from the shelf", "").trim().replace(/\n+/g, "\n"), "the way the hero bleeds off the edge\nfrom the evening walk", "the note, then where it came from");
+    assert.equal(await shelf.locator("#lead-h").evaluate((e) => e.classList.contains("vh")), true);
     assert.equal(await shelf.locator("button.frame").count(), 1);
     await context.close();
   });
@@ -86,6 +88,7 @@ describe("table", () => {
     const warm = new Set(all.filter((f) => f.light && f.light.temperature >= 0.6).map((f) => f.uid));
     const before = await page.locator("[data-view=table] button.frame").count();
     const rects = await page.evaluate(() => [...document.querySelectorAll("[data-view=table] button.frame")].map((b) => Math.round(b.getBoundingClientRect().left)));
+    await openDials(page);
     await page.locator("[data-dial=temperature]").fill("1");
     await page.waitForTimeout(150);
     const dimmed = await page.evaluate((warmUids) => [...document.querySelectorAll("[data-view=table] button.frame")].filter((b) => warmUids.includes(b.dataset.frame)).map((b) => Number(getComputedStyle(b).opacity)), [...warm]);
@@ -106,6 +109,7 @@ describe("table", () => {
 
   test("the light slider moves by keyboard and says what it is set to", async () => {
     const { page, context } = await openApp(browser, app);
+    await openDials(page);
     const dial = page.locator("[data-dial=brightness]");
     await dial.focus();
     await page.keyboard.press("ArrowLeft");
@@ -141,11 +145,12 @@ describe("table", () => {
     await context.close();
   });
 
-  test("the group fixer note shows on hover and on focus, and rename, regroup, unpin are real buttons", async () => {
+  test("the group fixer note shows on hover and on focus; unpin is a named button there, and regroup is in the group", async () => {
     const { page, context } = await openApp(browser, app);
     const ledge = page.locator("[data-ledge=pinned]").first();
     const fixer = ledge.locator("[data-fixer]");
     assert.equal(Number(await fixer.evaluate((e) => getComputedStyle(e).opacity)), 0);
+    assert.equal(await ledge.locator("button[data-act=unpin]").evaluate((e) => Number(getComputedStyle(e).opacity)), 1, "the pin shows without hover");
     await ledge.locator(".ledge-name").hover();
     await page.waitForTimeout(600);
     assert.equal(Number(await fixer.evaluate((e) => getComputedStyle(e).opacity)), 1);
@@ -155,20 +160,30 @@ describe("table", () => {
     await ledge.locator(".ledge-link").focus();
     await page.waitForTimeout(250);
     assert.equal(Number(await fixer.evaluate((e) => getComputedStyle(e).opacity)), 1);
-    for (const act of ["rename", "regroup", "unpin"]) assert.equal(await ledge.locator(`button[data-act=${act}]`).count(), 1);
+    const title = (await ledge.locator(".ledge-link").innerText()).trim();
+    assert.equal(await ledge.locator("button[data-act=unpin]").getAttribute("aria-label"), `Unpin ${title}`);
+    await ledge.locator(".ledge-link").click();
+    await page.locator("[data-view=group] [data-act=rename]").click();
+    assert.equal(await page.locator("[data-view=group] input.rename").inputValue(), title);
+    assert.equal(await page.locator("[data-view=group] .take-out").first().isVisible(), false);
+    await page.keyboard.press("Escape");
+    await page.locator("[data-view=group] [data-act=take-out]").click();
+    assert.ok(await page.locator("[data-view=group] .take-out").first().isVisible());
     await context.close();
   });
 
   test("put back keeps the slot and says so, and it stays put back after a reload", async () => {
     const { page, context } = await openApp(browser, app);
     const before = await page.locator("[data-shelf]").boundingBox();
+    assert.equal(await page.locator("[data-act=putback]").evaluate((e) => Number(getComputedStyle(e).opacity)), 1, "put back shows without hover");
     await page.locator("[data-act=putback]").click();
     await page.waitForSelector("[data-shelf] .lead-slot");
-    assert.match(await page.locator("[data-shelf]").innerText(), /Put back\. Another one next time\./);
+    assert.match(await page.locator("[data-shelf]").innerText(), /Another one next time\./);
     await page.reload();
     await page.waitForSelector("html[data-ready]");
-    assert.match(await page.locator("[data-shelf]").innerText(), /Put back\. Another one next time\./);
-    assert.ok(before.height > 100);
+    assert.match(await page.locator("[data-shelf]").innerText(), /Another one next time\./);
+    const after = await page.locator("[data-shelf]").boundingBox();
+    assert.ok(Math.abs(after.width - before.width) <= before.width * 0.06, `the slot is kept: ${before.width} then ${after.width}`);
     await context.close();
   });
 
@@ -199,11 +214,18 @@ describe("table", () => {
 
   test("coming back to the window adds new keeps at the left of fresh and moves nothing else", async () => {
     const { page, context } = await openApp(browser, app);
-    const lefts = () => page.evaluate(() => [...document.querySelectorAll("[data-view=table] button.frame")].map((b) => `${b.dataset.frame}:${Math.round(b.getBoundingClientRect().top)}`));
-    const rows = () => page.evaluate(() => [...document.querySelectorAll("[data-view=table] > section")].map((s) => s.dataset.ledge ?? "shelf"));
+    const lefts = () => page.evaluate(() => [...document.querySelectorAll("[data-view=table] button.frame")].map((b) => `${b.dataset.frame}:${b.dataset.row}`));
+    const lead = () => page.locator("[data-shelf] li").boundingBox();
+    const leadBefore = await lead();
+    const rows = () => page.evaluate(() => [...document.querySelectorAll("[data-view=table] section")].map((s) => s.dataset.ledge ?? "shelf"));
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(300);
     const before = await lefts();
+    const places = () => page.evaluate(() => [...document.querySelectorAll("[data-view=table] button.frame:not([data-row=fresh])")].map((b) => {
+      const r = b.getBoundingClientRect();
+      return [b.dataset.frame, r.x, r.y, r.width, r.height];
+    }));
+    const placesBefore = await places();
     const kept = await app.api("POST", "/api/clips", { kind: "text", text: "a second line I liked", title: "a second line I liked" });
     await page.evaluate(() => {
       const set = (v) => Object.defineProperty(document, "visibilityState", { get: () => v, configurable: true });
@@ -215,7 +237,10 @@ describe("table", () => {
     await page.waitForFunction((u) => document.querySelector("[data-ledge=fresh] button.frame")?.dataset.frame === u, kept.json.uid);
     const after = await lefts();
     assert.equal(after.length, before.length + 1);
-    assert.deepEqual(after.filter((x) => !x.startsWith(kept.json.uid)).sort(), before.slice().sort());
+    assert.deepEqual(after.filter((x) => !x.startsWith(kept.json.uid)), before);
+    const leadAfter = await lead();
+    assert.deepEqual(leadAfter, leadBefore);
+    assert.deepEqual(await places(), placesBefore, "every print outside fresh is where it was");
     assert.ok((await rows()).includes("fresh"));
     await context.close();
   });
@@ -387,7 +412,7 @@ describe("table", () => {
     await context.close();
   });
 
-  test("the empty library invites, with no search, dials or handle", async () => {
+  test("the empty library invites, with no search and no sliders", async () => {
     const empty = await startApp({ empty: true });
     try {
       const { page, context } = await openApp(browser, empty);
@@ -396,9 +421,12 @@ describe("table", () => {
       await page.waitForSelector("[data-view=table] [data-empty]", { state: "attached" });
       const text = await page.locator("[data-view=table]").innerText();
       assert.match(text, /Nothing on the glass yet\./);
-      assert.match(text, /The next thing I like, I keep, and it waits for me here\./);
+      assert.match(text, /⌃⌘K keeps part of the screen\. Or drop a file here\./);
+      assert.equal(await page.locator("[data-empty] [data-act=bring-in]").getAttribute("href"), "#/setup/bring-in");
       assert.equal(await page.locator("#search").isVisible(), false);
       assert.equal(await page.locator("#dials").isVisible(), false);
+      assert.equal(await page.locator("#light-btn").isVisible(), false);
+      assert.equal(await page.locator("#clips-btn").isVisible(), false);
       assert.equal(await page.locator("[data-ledge]").count(), 0);
       await shot(page, "table-empty");
       await context.close();
@@ -421,24 +449,28 @@ describe("table before anything is pinned", () => {
     await app?.stop();
   });
 
-  const sections = (page) => page.evaluate(() => [...document.querySelectorAll("[data-view=table] > section, [data-view=table] > div, [data-view=table] > p.quiet-note")].map((e) => (e.dataset.shelf !== undefined ? "shelf" : e.dataset.ledge ?? (e.classList.contains("quiet-note") ? "note" : e.className))));
+  const sections = (page) => page.evaluate(() => [...document.querySelectorAll("[data-view=table] section")].map((e) => (e.dataset.shelf !== undefined ? "shelf" : e.dataset.ledge)));
 
-  test("the two largest groups lie on the table with a quiet pin link, and a note says where the rest is", async () => {
+  test("the two largest groups lie on the table with their pin in view", async () => {
     const strips = (await app.api("GET", "/api/strips")).json.items;
     const sized = [];
     for (const s of strips) sized.push([s.slug, (await app.api("GET", `/api/clips?strip=${s.slug}&limit=100`)).json.items.length]);
     sized.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
     assert.ok(sized.length >= 3, "the demo library has three groups once they are unpinned");
     const { page, context } = await openApp(browser, app);
-    assert.deepEqual(await sections(page), ["shelf", "fresh", "offered", "offered", "note", "deep"]);
+    assert.deepEqual(await sections(page), ["shelf", "fresh", "offered", "offered"]);
     assert.deepEqual(await page.locator("[data-ledge=offered]").evaluateAll((els) => els.map((e) => e.dataset.strip)), sized.slice(0, 2).map((x) => x[0]));
     for (const ledge of await page.locator("[data-ledge=offered]").all()) {
       const link = ledge.locator("button[data-act=pin]");
-      assert.equal((await link.innerText()).trim(), "pin to the table");
-      assert.equal(await link.evaluate((e) => e.classList.contains("link")), true);
+      assert.match(await link.getAttribute("aria-label"), /^Pin .+ to the table$/);
+      assert.equal(await link.getAttribute("aria-pressed"), "false");
+      assert.equal(await link.evaluate((e) => Number(getComputedStyle(e).opacity)), 1, "shown without hover");
+      await link.focus();
       assert.ok((await ledge.locator("button.frame").count()) >= 1);
     }
-    assert.match(await page.locator(".quiet-note").innerText(), /Everything I've kept is in Deep\. When a group feels like mine, I pin it here\./);
+    await page.locator("[data-ledge=offered] button[data-act=pin]").first().hover();
+    await page.waitForSelector("#tip:not([hidden])");
+    assert.equal(await page.locator("#tip").innerText(), "Pin to the table");
     assert.equal(await page.locator("[data-ledge=pinned]").count(), 0);
     await shot(page, "table-unpinned");
     await context.close();
@@ -461,28 +493,28 @@ describe("table before anything is pinned", () => {
     await page.locator(`[data-ledge=offered][data-strip="${first}"] [data-act=pin]`).click();
     await page.waitForFunction(() => document.querySelectorAll("[data-ledge=pinned]").length === 1);
     assert.equal(await page.locator("[data-ledge=offered]").count(), 0);
-    assert.equal(await page.locator(".quiet-note").count(), 0);
     assert.equal(await page.locator("[data-ledge=pinned]").first().getAttribute("data-strip"), first);
     assert.equal((await app.api("GET", `/api/strips/${first}`)).json.pinned, true);
     await page.reload();
     await page.waitForSelector("html[data-ready]");
-    assert.deepEqual(await sections(page), ["shelf", "fresh", "pinned", "deep"]);
+    assert.deepEqual(await sections(page), ["shelf", "fresh", "pinned"]);
     await context.close();
   });
 
-  test("with a group pinned, no group is offered and no note is shown", async () => {
+  test("with a group pinned, no group is offered", async () => {
     const { page, context } = await openApp(browser, app);
     assert.equal(await page.locator("[data-ledge=offered]").count(), 0);
-    assert.equal(await page.locator(".quiet-note").count(), 0);
     await context.close();
   });
 
-  test("unpinning the last pinned row leaves the note, not an empty table", async () => {
+  test("unpinning the last pinned row leaves the lead and fresh, says where the group is, and moves focus to deep", async () => {
     const { page, context } = await openApp(browser, app);
     await page.locator("[data-ledge=pinned] [data-act=unpin]").first().focus();
     await page.locator("[data-ledge=pinned] [data-act=unpin]").first().click();
-    await page.waitForSelector(".quiet-note");
-    assert.equal(await page.locator("[data-ledge=pinned]").count(), 0);
+    await page.waitForFunction(() => !document.querySelector("[data-ledge=pinned]"));
+    assert.deepEqual(await sections(page), ["shelf", "fresh"]);
+    assert.match(await page.locator("#quiet").innerText(), /^Unpinned\. .+ is in Deep\.$/);
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.place), "deep");
     await context.close();
   });
 

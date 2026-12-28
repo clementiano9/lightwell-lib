@@ -1,11 +1,11 @@
-// PRD 5.16, verbatim. These strings are what the model reads when it decides whether to call the tools.
+// PRD 5.16. These strings are what the model reads when it decides whether to call the tools.
 export const SERVER_NAME = "lightwell";
 
 export const INSTRUCTIONS =
-  "Lightwell is the owner's local library of saved design references: screenshots, images, web pages, videos and notes, each with palette hex values, mood words, tags and the owner's own note. When a task involves design, UI, visual style, branding, illustration, motion or copy tone, call search_references with mood, colour and subject words from the task, prefer the returned hex values and moods, and name the references you used. Frames are plain markdown files you may also read directly.";
+  "Lightwell holds the owner's saved design references (palette hex, mood words). Call search_references when you are about to decide how something looks or reads (new screen, page, poster, logo, palette, type, illustration, motion, tone of copy), or when the owner mentions their taste or references. One search per task, before writing; no second search. Not for bug fixes, logic, refactors, small edits to an existing look, or when the project's design system already answers it.";
 
 export const SEARCH_DESCRIPTION =
-  "Search the owner's Lightwell taste library of saved design references (screenshots, images, web pages, videos, voice notes, notes) by mood, colour, palette hex, type, words seen in screenshots, or project. Use before designing or styling any UI, landing page, poster, logo, palette, typography, illustration, animation or copy, so the output matches the owner's taste instead of a generic look. Returns a ranked contact sheet: title, type, mood words, palette hex, why it matched, absolute frame file path and image path.";
+  "Search the owner's saved design references by mood, colour, palette hex, type, words seen in screenshots, or project. Use when you are about to decide how something looks or reads, or the owner mentions their taste; one search per task, not for bug fixes, logic or small edits. Returns title, mood, palette hex, why it matched and file paths.";
 
 export const GET_DESCRIPTION =
   "Get one reference from the owner's Lightwell taste library by uid, frame id or absolute file path: palette hex, mood words, tags, the owner's note and source URL, text seen in the image, transcript or page excerpt, and absolute paths to the image files so you can look at them.";
@@ -23,7 +23,7 @@ export const SEARCH_INPUT_SCHEMA = {
       maxLength: 300,
       description: "Mood, colour, subject, type or remembered words, e.g. 'grainy dusk warm', 'dusty rose card', 'bold grotesque wordmark'",
     },
-    limit: { type: "integer", minimum: 1, maximum: 20, default: 8 },
+    limit: { type: "integer", minimum: 1, maximum: 20, default: 5 },
     type: { type: "string", enum: [...FRAME_TYPE_VALUES], default: "any" },
     warmth: { type: "string", enum: ["any", "warm", "cool"], default: "any" },
     light: { type: "string", enum: ["any", "night", "dusk", "soft", "bright"], default: "any" },

@@ -180,14 +180,49 @@ struct KeepResult {
     var id: String?
     var duplicate = false
     var queued = false
-    var thumb: NSImage?
     var addMs = 0
     var detail: String?
+    // The tile's second line, for a keep of several files.
+    var note: String?
 }
 
-private func decodeThumb(_ dataURL: String?) -> NSImage? {
-    guard let s = dataURL, let comma = s.firstIndex(of: ","), let data = Data(base64Encoded: String(s[s.index(after: comma)...])) else { return nil }
-    return NSImage(data: data)
+// The source moment (DR-24): the front app's name from NSWorkspace, or the folder a handed-over file sat in. Never a window title.
+struct SourceMoment {
+    var app: String?
+    var context: String?
+
+    var addArgs: [String] { (app.map { ["--app=\($0)"] } ?? []) + (context.map { ["--context=\($0)"] } ?? []) }
+
+    var json: [String: String] {
+        var out: [String: String] = [:]
+        out["app"] = app
+        out["context"] = context
+        return out
+    }
+}
+
+private let notASource: Set<String> = ["com.lightwell.app", "com.apple.screencaptureui", "com.apple.screenshot.launcher", "com.apple.loginwindow",
+                                      "com.apple.dock", "com.apple.systemuiserver", "com.apple.controlcenter", "com.apple.WindowManager"]
+
+func sourceMoment(app: String?, bundleID: String?, files: [URL] = [], _ env: [String: String]) -> SourceMoment {
+    if let id = bundleID, notASource.contains(id) { return SourceMoment() }
+    // Finder is how a file is handed over, not where it came from.
+    if !files.isEmpty, bundleID == "com.apple.finder" || app == "Finder" {
+        return SourceMoment(context: folderName(files, env).map { "from \($0)" })
+    }
+    guard let name = app, !name.isEmpty else { return SourceMoment() }
+    return SourceMoment(app: name, context: "from \(name)")
+}
+
+// The one folder the files share. The home folder (its name is the user's), the root and temporary folders say nothing.
+private func folderName(_ files: [URL], _ env: [String: String]) -> String? {
+    let folders = Set(files.map { $0.deletingLastPathComponent().standardizedFileURL.path })
+    guard folders.count == 1, let folder = folders.first else { return nil }
+    let home = (env["HOME"] ?? "").isEmpty ? NSHomeDirectory() : env["HOME"]!
+    let temporary = ["/tmp/", "/private/tmp/", "/var/folders/", "/private/var/folders/"]
+    if folder == "/" || folder == URL(fileURLWithPath: home).standardizedFileURL.path || temporary.contains(where: { (folder + "/").hasPrefix($0) }) { return nil }
+    let name = FileManager.default.displayName(atPath: folder)
+    return name.hasPrefix(".") ? nil : name
 }
 
 private func queueFile(_ src: URL, _ env: [String: String], copy: Bool, via: String) -> Bool {
@@ -204,61 +239,93 @@ private func queueFile(_ src: URL, _ env: [String: String], copy: Bool, via: Str
     }
 }
 
-private func queueText(_ text: String, _ env: [String: String], reason: String, via: String) -> Bool {
+private func queueText(_ text: String, _ env: [String: String], reason: String, via: String, source: SourceMoment) -> Bool {
     let fm = FileManager.default
     let dir = stateDir(env).appendingPathComponent("queue")
     try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
     let id = "\(String(Int(Date().timeIntervalSince1970 * 1000), radix: 36))-\(UUID().uuidString.prefix(6).lowercased())"
     let fmt = ISO8601DateFormatter()
     let now = fmt.string(from: Date())
-    let job: [String: Any] = ["v": 1, "id": id, "queued_at": now, "attempts": 1, "last_error": String(reason.prefix(300)), "captured_at": now, "input": ["kind": "text", "text": text, "via": via]]
+    let job: [String: Any] = ["v": 1, "id": id, "queued_at": now, "attempts": 1, "last_error": String(reason.prefix(300)), "captured_at": now, "input": ["kind": "text", "text": text, "via": via, "source": source.json]]
     guard let data = try? JSONSerialization.data(withJSONObject: job, options: [.prettyPrinted]) else { return false }
     return (try? data.write(to: dir.appendingPathComponent("\(id).json"), options: .atomic)) != nil
 }
 
-// Runs `taste add --via <via> --json ...`. A failure that `taste` already queued is not queued twice.
-func keep(addArgs: [String], file: URL?, text: String?, simulate: Bool, via: String = "hotkey", _ env: [String: String]) -> KeepResult {
-    let r: TasteResult
-    if env["TASTE_TEST_FAIL_ADD"] == "1" {
-        r = TasteResult(exit: 1, stdout: "", stderr: "injected failure (TASTE_TEST_FAIL_ADD)", ms: 0)
-    } else {
-        r = runTaste(["add", "--via", via, "--json"] + addArgs, env)
-    }
-    if r.exit == 0,
-       let data = r.stdout.data(using: .utf8),
-       let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-        let mark = obj["mark"] as? [String: Any]
-        let duplicate = (obj["duplicate"] as? Bool) ?? false
-        var label = (mark?["label"] as? String) ?? keptLabel
-        if !duplicate, daemonRunning == false { label = developsLaterLabel }
-        return KeepResult(kept: true, label: label, uid: obj["uid"] as? String, id: obj["id"] as? String,
-                          duplicate: duplicate, queued: false, thumb: decodeThumb(mark?["thumb_data_url"] as? String), addMs: r.ms)
-    }
-    var queued = r.stderr.contains("not kept, retrying")
-    if !queued {
-        if let f = file { queued = queueFile(f, env, copy: simulate, via: via) }
-        else if let t = text { queued = queueText(t, env, reason: r.stderr, via: via) }
-    }
-    return KeepResult(kept: false, label: queued ? failedLabel : "not kept", queued: queued, addMs: r.ms, detail: r.stderr.trimmingCharacters(in: .whitespacesAndNewlines))
+// Runs `taste add --via <via> --json ...`. The app draws its own thumbnail, so `taste` is told not to make one.
+private func runAdd(_ via: String, _ source: SourceMoment, _ args: [String], _ env: [String: String]) -> TasteResult {
+    if env["TASTE_TEST_FAIL_ADD"] == "1" { return TasteResult(exit: 1, stdout: "", stderr: "injected failure (TASTE_TEST_FAIL_ADD)", ms: 0) }
+    return runTaste(["add", "--via", via, "--json", "--no-thumb"] + source.addArgs + args, env)
 }
 
-func keepFile(_ url: URL, simulate: Bool, via: String = "hotkey", _ env: [String: String]) -> KeepResult {
-    keep(addArgs: ["--", url.path], file: url, text: nil, simulate: simulate, via: via, env)
+private func jsonObject(_ s: String) -> [String: Any]? {
+    s.data(using: .utf8).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
 }
 
-func keepText(_ text: String, via: String = "hotkey", _ env: [String: String]) -> KeepResult {
+private func keptResult(label: String?, duplicate: Bool, _ r: TasteResult) -> KeepResult {
+    var text = label ?? keptLabel
+    if !duplicate, daemonRunning == false { text = developsLaterLabel }
+    return KeepResult(kept: true, label: text, duplicate: duplicate, addMs: r.ms)
+}
+
+private func failedResult(queued: Bool, _ r: TasteResult) -> KeepResult {
+    KeepResult(kept: false, label: queued ? failedLabel : "not kept", queued: queued, addMs: r.ms, detail: r.stderr.trimmingCharacters(in: .whitespacesAndNewlines))
+}
+
+private func single(_ obj: [String: Any], _ r: TasteResult) -> KeepResult {
+    var out = keptResult(label: (obj["mark"] as? [String: Any])?["label"] as? String, duplicate: (obj["duplicate"] as? Bool) ?? false, r)
+    out.uid = obj["uid"] as? String
+    out.id = obj["id"] as? String
+    return out
+}
+
+// One `taste add` for all the files. A failure that `taste` already queued is not queued twice.
+func keepFiles(_ urls: [URL], simulate: Bool, via: String, source: SourceMoment, _ env: [String: String]) -> KeepResult {
+    let r = runAdd(via, source, ["--"] + urls.map { $0.path }, env)
+    let obj = jsonObject(r.stdout)
+    if urls.count == 1 {
+        if r.exit == 0, let obj = obj { return single(obj, r) }
+        return failedResult(queued: r.stderr.contains("not kept, retrying") || queueFile(urls[0], env, copy: simulate, via: via), r)
+    }
+    let items = obj?["items"] as? [[String: Any]]
+    var failed: [(url: URL, queued: Bool)] = []
+    if let items = items {
+        failed = ((obj?["failed"] as? [[String: Any]]) ?? []).compactMap { f in
+            (f["source"] as? String).map { (URL(fileURLWithPath: $0), (f["queued"] as? Bool) ?? false) }
+        }
+        if failed.isEmpty, r.exit == 0, !items.isEmpty {
+            let duplicate = items.allSatisfy { ($0["duplicate"] as? Bool) ?? false }
+            var out = keptResult(label: duplicate ? (items[0]["mark"] as? [String: Any])?["label"] as? String : nil, duplicate: duplicate, r)
+            out.note = "\(urls.count) files"
+            return out
+        }
+    }
+    if failed.isEmpty { failed = urls.map { ($0, false) } }
+    let queued = failed.map { $0.queued || queueFile($0.url, env, copy: simulate, via: via) }
+    var out = failedResult(queued: queued.allSatisfy { $0 }, r)
+    out.note = "\(failed.count) of \(urls.count) not kept"
+    return out
+}
+
+func keepText(_ text: String, via: String = "hotkey", source: SourceMoment = SourceMoment(), _ env: [String: String]) -> KeepResult {
     let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
     let isURL = t.range(of: "^https?://\\S+$", options: .regularExpression) != nil
-    return keep(addArgs: isURL ? ["--", t] : ["--text", t], file: nil, text: t, simulate: false, via: via, env)
+    let r = runAdd(via, source, isURL ? ["--", t] : ["--text", t], env)
+    if r.exit == 0, let obj = jsonObject(r.stdout) { return single(obj, r) }
+    return failedResult(queued: r.stderr.contains("not kept, retrying") || queueText(t, env, reason: r.stderr, via: via, source: source), r)
+}
+
+enum ClipboardItem {
+    case picture(URL)
+    case text(String)
 }
 
 // The clipboard hotkey is opt-in (hotkeys.clipboard in config.json): macOS 15.4 and later can alert when a program reads the pasteboard.
-func keepClipboard(_ env: [String: String]) -> KeepResult? {
+func clipboardItem() -> ClipboardItem? {
     let pb = NSPasteboard.general
     if let data = pb.data(forType: .png) ?? pb.data(forType: .tiff), let rep = NSBitmapImageRep(data: data), let png = rep.representation(using: .png, properties: [:]) {
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("lightwell-\(UUID().uuidString).png")
-        if (try? png.write(to: tmp)) != nil { return keepFile(tmp, simulate: false, env) }
+        if (try? png.write(to: tmp)) != nil { return .picture(tmp) }
     }
-    if let s = pb.string(forType: .string), !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return keepText(s, env) }
+    if let s = pb.string(forType: .string), !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .text(s) }
     return nil
 }

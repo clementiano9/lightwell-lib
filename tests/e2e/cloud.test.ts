@@ -1,6 +1,6 @@
 // @dr DR-13, DR-18
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyClipPatch } from "../../src/core/clip-patch.ts";
 import { updateFrameFile } from "../../src/core/frame.ts";
@@ -64,6 +64,17 @@ describe("cloud stage, provider: cli", () => {
     expect(fm.tags).toContain("halftone");
     expect(fm.tags).not.toContain("screenshot"); // stoplisted generic artifact word
     expect(fm.tags).not.toContain("clean"); // already said by mood
+  });
+
+  test.skipIf(!canRun())("waits when there is no small copy, and never sends the original instead", async () => {
+    const { uid, id, file } = await addWait(sb, media("images", "clean-ui.png"));
+    optIn(file);
+    configure(sb, { enabled: true, provider: "cli" });
+    rmSync(join(sb.home, "assets", id, "thumb.jpg"));
+    const log = join(sb.root, "claude.log");
+    const r = await taste(sb, ["enrich", "--uid", uid, "--stage", "cloud", "--json"], { env: { TASTE_CLAUDE_BIN: FAKE_CLAUDE, FAKE_CLAUDE_LOG: log } });
+    expect(r.json().stages.cloud).toBe("skip:no-small-copy");
+    expect(existsSync(log)).toBe(false);
   });
 
   test.skipIf(!canRun())("never runs for a frame the owner did not opt in", async () => {

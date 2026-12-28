@@ -7,6 +7,8 @@ import Foundation
 //   Lightwell --self-test                            register the region chord, print the status, exit
 //   Lightwell --simulate capture-region --file <png> [--no-ui] [--daemon-state running|down|paused]
 //   Lightwell --simulate capture-clipboard --text <text> [--no-ui] [--daemon-state ...]
+//   Lightwell --simulate capture-files --file <path> [--file ...] [--via drop|finder] [--no-ui]
+//       every simulation takes [--front-app <name>]; without it no source is recorded, so a run never depends on what is in front
 //   Lightwell --unregister-login-item                remove the login item and exit
 //   Lightwell --guards                               print what the SC7 guards allow for this environment
 //   Lightwell --menu-items <state>                   print the menu copy for a state and exit
@@ -76,20 +78,28 @@ if let what = value(of: "--simulate") {
     default: break
     }
     let t0 = Date()
-    var result: KeepResult
+    let files = argv.indices.filter { argv[$0] == "--file" && $0 + 1 < argv.count }.map { URL(fileURLWithPath: argv[$0 + 1]) }
+    let via = what == "capture-files" ? value(of: "--via") ?? "drop" : "hotkey"
+    let front = value(of: "--front-app")
+    let source = sourceMoment(app: front, bundleID: nil, files: what == "capture-files" ? files : [], env)
+    let keeping: Keeping
+    var shown: [URL] = []
     switch what {
-    case "capture-region":
-        guard let file = value(of: "--file") else { FileHandle.standardError.write(Data("--simulate capture-region needs --file <png>\n".utf8)); exit(2) }
-        result = keepFile(URL(fileURLWithPath: file), simulate: true, env)
+    case "capture-region", "capture-files":
+        guard !files.isEmpty else { FileHandle.standardError.write(Data("--simulate \(what) needs --file <path>\n".utf8)); exit(2) }
+        shown = files
+        keeping = Keeping { keepFiles(files, simulate: true, via: via, source: source, env) }
     case "capture-clipboard":
         guard let text = value(of: "--text") else { FileHandle.standardError.write(Data("--simulate capture-clipboard needs --text <text>\n".utf8)); exit(2) }
-        result = keepText(text, env)
+        keeping = Keeping { keepText(text, source: source, env) }
     default:
         FileHandle.standardError.write(Data("unknown simulation \(what)\n".utf8)); exit(2)
     }
-    let markMs = present(result, since: t0, ui: wantUI)
-    printJSON(["kept": result.kept, "mark": result.label, "mark_ms": markMs, "add_ms": result.addMs, "uid": result.uid as Any? ?? NSNull(), "id": result.id as Any? ?? NSNull(),
-               "duplicate": result.duplicate, "queued": result.queued, "ui": wantUI, "via": "hotkey"])
+    let tile = Confirmation(since: t0, via: via, files: shown, ui: wantUI)
+    let result = keeping.wait()
+    let keptMs = tile.settle(result)
+    printJSON(["kept": result.kept, "mark": result.label, "note": result.note as Any? ?? NSNull(), "mark_ms": tile.markMs, "kept_ms": keptMs as Any? ?? NSNull(), "add_ms": result.addMs,
+               "uid": result.uid as Any? ?? NSNull(), "id": result.id as Any? ?? NSNull(), "duplicate": result.duplicate, "queued": result.queued, "ui": wantUI, "via": via])
     if wantUI { pumpMainLoop(seconds: 2.2) }
     exit(result.kept ? 0 : 1)
 }
@@ -105,36 +115,37 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 var busy = false
 
-func handle(_ capture: @escaping () -> (KeepResult, String?, Date)?) {
-    if busy { return }
-    busy = true
-    DispatchQueue.global(qos: .userInitiated).async {
-        let out = capture()
-        DispatchQueue.main.async {
-            busy = false
-            guard let (r, detail, t0) = out else { return }
-            present(r, since: t0, ui: true, detail: detail)
-        }
-    }
+// The tile goes up first; the keep runs off the main thread and settles it.
+func keepWithTile(_ files: [URL], _ run: @escaping () -> KeepResult) {
+    let t0 = Date()
+    let keeping = Keeping(run)
+    let tile = Confirmation(since: t0, via: "hotkey", files: files, ui: true)
+    keeping.then { tile.settle($0) }
+}
+
+func captureFailed(_ label: String, _ detail: String?, why: String) {
+    appendEvent(env, "capture_blocked", ["via": "hotkey", "why": String(why.prefix(120))])
+    showFailure(label, detail: detail)
 }
 
 // Headless runs register no global hotkeys, so a test never takes a chord from the owner.
 if !headless {
     let regionStatus = HotkeyCenter.shared.register(regionChord, id: 1) {
-        handle {
-            switch captureRegion(env) {
-            case .cancelled: return nil
-            case .busy(let why):
-                let t0 = Date()
-                appendEvent(env, "capture_blocked", ["via": "hotkey", "why": String(why.prefix(120))])
-                return (KeepResult(kept: false, label: "another screenshot is open", queued: false), "finish or cancel it, then try again", t0)
-            case .blocked(let why):
-                let t0 = Date()
-                appendEvent(env, "capture_blocked", ["via": "hotkey", "why": String(why.prefix(120))])
-                return (KeepResult(kept: false, label: "screen capture is blocked", queued: false), "allow Lightwell in Screen Recording", t0)
-            case .file(let url):
-                let t0 = Date()
-                return (keepFile(url, simulate: false, env), nil, t0)
+        if busy { return }
+        busy = true
+        // Read before the region picker is up.
+        let front = frontApp()
+        let source = sourceMoment(app: front.name, bundleID: front.bundleID, env)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let outcome = captureRegion(env)
+            DispatchQueue.main.async {
+                busy = false
+                switch outcome {
+                case .cancelled: break
+                case .busy(let why): captureFailed("another screenshot is open", "finish or cancel it, then try again", why: why)
+                case .blocked(let why): captureFailed("screen capture is blocked", "allow Lightwell in Screen Recording", why: why)
+                case .file(let url): keepWithTile([url]) { keepFiles([url], simulate: false, via: "hotkey", source: source, env) }
+                }
             }
         }
     }
@@ -142,10 +153,12 @@ if !headless {
 
     if let c = cfg.clipboardChord, let chord = parseChord(c) {
         let status = HotkeyCenter.shared.register(chord, id: 2) {
-            handle {
-                let t0 = Date()
-                guard let r = keepClipboard(env) else { return (KeepResult(kept: false, label: "nothing to keep on the clipboard", queued: false), nil, t0) }
-                return (r, nil, t0)
+            let front = frontApp()
+            let source = sourceMoment(app: front.name, bundleID: front.bundleID, env)
+            switch clipboardItem() {
+            case .picture(let url): keepWithTile([url]) { keepFiles([url], simulate: false, via: "hotkey", source: source, env) }
+            case .text(let text): keepWithTile([]) { keepText(text, source: source, env) }
+            case nil: showFailure("nothing to keep on the clipboard")
             }
         }
         logLine("clipboard hotkey \(chord.text) status=\(status)")

@@ -1,7 +1,8 @@
-import { appendFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { recordDecision } from "../core/decision.ts";
 import { emit } from "../core/emit.ts";
+import { writeFileAtomic } from "../core/fsutil.ts";
 import { framesDir, type Paths } from "../core/paths.ts";
 import type { Harness } from "../core/sheets.ts";
 
@@ -99,9 +100,6 @@ export async function digestWithFallback(paths: Paths, req: DigestRequest, log: 
 
 export const stampOf = (text: string): string => text.split("\n", 1)[0] ?? "";
 
-export const NO_REFERENCES_STAMP = "Lightwell: no close references, run `taste why`";
-export const EMPTY_LIBRARY_STAMP = "Lightwell: library is empty, nothing to hand over";
-
 const libraryHasFrames = (paths: Paths): boolean => {
   try {
     return readdirSync(framesDir(paths)).some((n) => n.endsWith(".md") && !n.startsWith("."));
@@ -118,11 +116,9 @@ export interface NothingHandedOver {
   term?: string;
 }
 
-// The gate fired but no frame cleared the floor. The owner still sees a stamp (and `taste why` can explain it);
-// the model is told there was nothing, with the index to read if it wants to look itself.
-export async function nothingHandedOver(paths: Paths, n: NothingHandedOver): Promise<HookOutput> {
+// The gate fired but nothing is close: the model and the owner hear nothing, and `taste why` can still explain it.
+export async function recordNothing(paths: Paths, n: NothingHandedOver): Promise<null> {
   emit(paths, "digest", { gated: true, injected: false, chars: 0, harness: n.harness });
-  const hasFrames = libraryHasFrames(paths);
   let head: string | null = null;
   try {
     const { loadConfig } = await import("../core/config.ts");
@@ -130,11 +126,32 @@ export async function nothingHandedOver(paths: Paths, n: NothingHandedOver): Pro
   } catch {
     /* the head is optional */
   }
-  recordDecision(paths, { harness: n.harness, event: n.event, fired: true, reason: n.reason, term: n.term ?? null, prompt_head: head || null, library_empty: !hasFrames });
-  if (!hasFrames) return { systemMessage: EMPTY_LIBRARY_STAMP, hookSpecificOutput: { hookEventName: n.event, additionalContext: EMPTY_LIBRARY_STAMP } };
-  const index = join(paths.library, "INDEX.md");
-  const context = `Lightwell: no close references for this task.${existsSync(index) ? ` Library index: ${index}` : ""}`;
-  return { systemMessage: NO_REFERENCES_STAMP, hookSpecificOutput: { hookEventName: n.event, additionalContext: context } };
+  recordDecision(paths, { harness: n.harness, event: n.event, fired: true, reason: n.reason, term: n.term ?? null, prompt_head: head || null, library_empty: !libraryHasFrames(paths) });
+  return null;
+}
+
+// A prompt hook hands a session one sheet at most; the last few hundred sessions that had theirs are remembered.
+const SESSIONS_KEPT = 500;
+const sheetedPath = (paths: Paths): string => join(paths.state, "hook-sessions.json");
+
+function sheetedSessions(paths: Paths): string[] {
+  try {
+    const v: unknown = JSON.parse(readFileSync(sheetedPath(paths), "utf8"));
+    return Array.isArray(v) ? v.filter((s): s is string => typeof s === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export const hadSheet = (paths: Paths, session: string): boolean => sheetedSessions(paths).includes(session);
+
+export function markSheet(paths: Paths, session: string): void {
+  try {
+    mkdirSync(paths.state, { recursive: true });
+    writeFileAtomic(sheetedPath(paths), JSON.stringify([...sheetedSessions(paths).filter((s) => s !== session), session].slice(-SESSIONS_KEPT)) + "\n");
+  } catch {
+    /* without the record the session may get a second sheet */
+  }
 }
 
 // Second stage of the design gate, for a prompt no keyword caught. Only the daemon can answer it (it keeps the embedding process

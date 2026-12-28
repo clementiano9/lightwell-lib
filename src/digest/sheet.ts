@@ -214,7 +214,9 @@ export async function buildDigest(db: Database, paths: Paths, config: Config, in
   const tokens = buildQuery(db, input.prompt, input.cwd);
   const hits = tokens.length ? await search(db, paths, tokens.join(" "), { limit: max * 4 }) : [];
   const picked: Raw[] = hits.filter((h) => h.score >= config.digest.min_score && existsSync(h.path)).slice(0, max);
-  if (picked.length < 3) {
+  // Nobody asked a hook for a sheet, so pinned "general taste" never stands in when no frame is close.
+  const silent = applyGate && picked.length === 0 && keyword.reason !== "forced";
+  if (picked.length < 3 && !silent) {
     picked.push(...pinnedFill(db, paths, new Set(picked.map((p) => p.uid)), max - picked.length).filter((r) => existsSync(r.path)));
   }
   if (picked.length === 0) return { gated: fired, via, text: "", sheet_id: null, frames: [], chars: 0 };

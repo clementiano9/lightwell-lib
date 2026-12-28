@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { join } from "node:path";
-import { CARD_CAP, looksLikeUiWork, pullLine } from "../../src/hooks/session.ts";
 import { readDecision } from "../../src/core/decision.ts";
 import { readSheet } from "../../src/core/sheets.ts";
 import { readEvents } from "../../src/events.ts";
@@ -17,6 +16,7 @@ afterEach(() => sb.cleanup());
 
 const STAMP = /^Lightwell: \d+ references?, run `taste why`$/;
 const prompt = (text: string, extra: Record<string, unknown> = {}) => JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt: text, session_id: "t1", cwd: "/tmp", ...extra });
+const savedSheets = () => [...new Bun.Glob("sheets/**/*.md").scanSync(pathsOf(sb).library)];
 const hook = (name: string, stdin: string, env: Record<string, string> = {}) => taste(sb, ["hook", name], { stdin, env });
 
 function demoLibrary(n = 30): void {
@@ -65,7 +65,7 @@ describe("claude-prompt", () => {
       expect(r.code).toBe(0);
       expect(r.stdout).toBe("");
     }
-    expect(readdirSync(pathsOf(sb).library)).not.toContain("sheets");
+    expect(savedSheets()).toEqual([]);
   });
 
   test("#taste forces a sheet and #notaste suppresses it", async () => {
@@ -74,37 +74,48 @@ describe("claude-prompt", () => {
     expect((await hook("claude-prompt", prompt("design a warm landing hero #notaste"))).stdout).toBe("");
   });
 
-  test("an empty library says so: stamp for the owner, one line for the model, a record for taste why, and a metric", async () => {
+  test("an empty library is silent, with a record for taste why and a metric", async () => {
     const r = await hook("claude-prompt", prompt("design a warm landing hero"));
     expect(r.code).toBe(0);
-    const out = r.json<{ systemMessage: string; hookSpecificOutput: { hookEventName: string; additionalContext: string } }>();
-    expect(out.systemMessage).toBe("Lightwell: library is empty, nothing to hand over");
-    expect(out.hookSpecificOutput).toEqual({ hookEventName: "UserPromptSubmit", additionalContext: "Lightwell: library is empty, nothing to hand over" });
+    expect(r.stdout).toBe("");
     expect(readEvents(pathsOf(sb)).some((e) => e.e === "digest" && e.gated === true && e.injected === false)).toBe(true);
     expect(readDecision(pathsOf(sb))).toMatchObject({ fired: true, library_empty: true, harness: "claude-code", term: "design" });
     expect((await taste(sb, ["why"])).stdout).toContain("the library has no frames yet");
   });
 
-  test("a design prompt that no saved frame is close to still says so, names the index, and taste why explains it", async () => {
-    warmFrames();
-    writeFileSync(join(sb.home, "INDEX.md"), "index\n");
-    const r = await hook("claude-prompt", prompt("design an underwater poster in deep ocean blue", { session_id: "s5" }));
-    const out = r.json<{ systemMessage: string; hookSpecificOutput: { hookEventName: string; additionalContext: string } }>();
-    expect(out.systemMessage).toBe("Lightwell: no close references, run `taste why`");
-    expect(out.hookSpecificOutput.hookEventName).toBe("UserPromptSubmit");
-    expect(out.hookSpecificOutput.additionalContext).toBe(`Lightwell: no close references for this task. Library index: ${join(sb.home, "INDEX.md")}`);
-    expect(readdirSync(pathsOf(sb).library)).not.toContain("sheets");
+  test("a design prompt that no saved frame is close to is silent, even with pinned frames, and taste why explains it", async () => {
+    demoLibrary(20);
+    const r = await hook("claude-prompt", prompt("design a xylograph zeppelin crest", { session_id: "s5" }));
+    expect(r.code).toBe(0);
+    expect(r.stdout).toBe("");
+    expect(savedSheets()).toEqual([]);
     expect(readEvents(pathsOf(sb)).some((e) => e.e === "digest" && e.gated === true && e.injected === false && e.chars === 0)).toBe(true);
 
     const why = await taste(sb, ["why"]);
     expect(why.code).toBe(0);
     const lines = why.stdout.split("\n");
-    expect(lines[0]).toMatch(/^Last prompt  claude code · \d{1,2} \w{3} \d\d:\d\d · "design an underwater poster in deep ocean blue"$/);
+    expect(lines[0]).toMatch(/^Last prompt  claude code · \d{1,2} \w{3} \d\d:\d\d · "design a xylograph zeppelin crest"$/);
     expect(lines[1]).toBe('Fired on     "design" (design work)');
     expect(lines[2]).toBe("Nothing handed over: no saved frame was close enough to this task.");
     expect(lines[3]).toStartWith("Hand it over anyway: taste digest --for");
     const json = (await taste(sb, ["why", "--json"])).json<any>();
     expect(json).toMatchObject({ sheet: null, nothing_handed_over: true, decision: { fired: true, harness: "claude-code", term: "design" } });
+  });
+
+  test("a session gets one sheet: later design prompts are silent, #taste and other sessions still get one", async () => {
+    warmFrames();
+    const ask = async (text: string, session_id: string) => (await hook("claude-prompt", prompt(text, { session_id }))).stdout;
+    expect(await ask("design a warm landing hero", "one")).not.toBe("");
+    expect(await ask("design a warm landing hero for the second page", "one")).toBe("");
+    expect(await ask("warm landing hero #taste", "one")).not.toBe("");
+    expect(await ask("design a warm landing hero", "two")).not.toBe("");
+    expect((await taste(sb, ["why"])).stdout.split("\n")[0]).toBe("Lightwell: 3 references, run `taste why`");
+  });
+
+  test("a silent first prompt does not use up the session's sheet", async () => {
+    warmFrames();
+    expect((await hook("claude-prompt", prompt("design a xylograph zeppelin crest"))).stdout).toBe("");
+    expect((await hook("claude-prompt", prompt("design a warm landing hero"))).stdout).not.toBe("");
   });
 
   test("the task head is left out of the record when store_task_head is off", async () => {
@@ -155,7 +166,7 @@ describe("claude-prompt", () => {
     warmFrames();
     const dm = await startDaemonProcess(sb);
     try {
-      const viaDaemon = await hook("claude-prompt", prompt("design a warm landing hero"), { TASTE_PORT: String(dm.port) });
+      const viaDaemon = await hook("claude-prompt", prompt("design a warm landing hero", { session_id: "up" }), { TASTE_PORT: String(dm.port) });
       expect(viaDaemon.json<any>().systemMessage).toMatch(STAMP);
       const sheets = (await dm.get("/api/sheets")).json<{ items: Array<{ harness: string; event: string }> }>().items;
       expect(sheets.some((s) => s.harness === "claude-code" && s.event === "UserPromptSubmit")).toBe(true);
@@ -170,7 +181,7 @@ describe("claude-prompt", () => {
       writeFileSync(join(sb.state, "daemon.json"), JSON.stringify({ pid: process.pid, port }));
       writeFileSync(join(sb.state, "token"), "tok\n");
       const t0 = performance.now();
-      const slow = await hook("claude-prompt", prompt("design a warm landing hero"));
+      const slow = await hook("claude-prompt", prompt("design a warm landing hero", { session_id: "hung" }));
       expect(slow.json<any>().systemMessage).toMatch(STAMP);
       expect(performance.now() - t0).toBeLessThan(1500);
     } finally {
@@ -182,11 +193,11 @@ describe("claude-prompt", () => {
 describe("claude-session", () => {
   const session = (cwd: string, source = "startup") => JSON.stringify({ hook_event_name: "SessionStart", source, session_id: "t2", cwd });
 
-  test("a folder with a stylesheet gets a session card: stamp, patch, pinned frames, More line, under 1,500 characters, no systemMessage", async () => {
+  test("a project with frames kept for it gets a session card: stamp, patch, those frames only, under 1,500 characters, no systemMessage", async () => {
     demoLibrary(40);
+    seedFrame(pathsOf(sb), { title: "Site hero study", fm: { for: "site", mood: ["warm", "soft"], palette: ["#f2d9b8"] } });
     const ui = join(sb.root, "site");
     mkdirSync(ui);
-    writeFileSync(join(ui, "app.css"), "body{}");
     const r = await hook("claude-session", session(ui));
     expect(r.code).toBe(0);
     const out = r.json<any>();
@@ -197,13 +208,13 @@ describe("claude-session", () => {
     expect(lines[0]).toMatch(STAMP);
     expect(card.length).toBeLessThanOrEqual(1500);
     expect(lines.some((l) => l.startsWith("Patch: "))).toBe(true);
-    expect(lines.filter((l) => /^\d\. /.test(l)).length).toBeGreaterThanOrEqual(1);
+    expect(lines.filter((l) => /^\d\. /.test(l))).toEqual([expect.stringContaining("Site hero study")]);
     expect(lines.at(-1)).toMatch(/^More: MCP server "lightwell"/);
     const id = /^Sheet (s-\d{8}-\d{6}-[a-z2-7]{4})/m.exec(card)![1]!;
     expect(readSheet(pathsOf(sb), id)!.meta).toMatchObject({ harness: "claude-code", event: "SessionStart", session: "t2" });
   });
 
-  test("a folder that is not UI work and has no frames kept for it stays silent", async () => {
+  test("a folder with no frames kept for it stays silent", async () => {
     demoLibrary(20);
     const plain = join(sb.root, "backend");
     mkdirSync(plain);
@@ -222,46 +233,19 @@ describe("claude-session", () => {
     expect(r.json<any>().hookSpecificOutput.additionalContext).toContain("1. Beat tape cover study");
   });
 
-  test("a UI folder whose library has frames but nothing pinned gets a one-line pull card; a plain folder or an empty library stays silent", async () => {
-    warmFrames();
+  test("a UI folder with no frames kept for it gets nothing, pinned groups or not", async () => {
+    demoLibrary(30);
     const ui = join(sb.root, "site");
     mkdirSync(ui);
     writeFileSync(join(ui, "app.css"), "body{}");
     const r = await hook("claude-session", session(ui));
     expect(r.code).toBe(0);
-    const out = r.json<any>();
-    expect(Object.keys(out)).toEqual(["hookSpecificOutput"]);
-    expect(out.hookSpecificOutput).toEqual({
-      hookEventName: "SessionStart",
-      additionalContext: `Lightwell library: ${sb.home}. Pull references with MCP search_references or taste digest --for "<task>"`,
-    });
-    expect(out.hookSpecificOutput.additionalContext.length).toBeLessThan(CARD_CAP);
-    expect(readdirSync(pathsOf(sb).library)).not.toContain("sheets");
-
-    const plain = join(sb.root, "backend");
-    mkdirSync(plain);
-    writeFileSync(join(plain, "main.go"), "package main");
-    expect((await hook("claude-session", session(plain))).stdout).toBe("");
-
-    const empty = sandbox();
-    try {
-      const none = await taste(empty, ["hook", "claude-session"], { stdin: session(ui) });
-      expect(none.code).toBe(0);
-      expect(none.stdout).toBe("");
-    } finally {
-      empty.cleanup();
-    }
-  });
-
-  test("the pull line fits under the card cap whatever the library path", () => {
-    expect(pullLine("/lib")).toBe('Lightwell library: /lib. Pull references with MCP search_references or taste digest --for "<task>"');
-    const long = pullLine(`/${"x".repeat(1600)}`);
-    expect(long.length).toBeLessThanOrEqual(CARD_CAP);
-    expect(long).toContain("search_references");
+    expect(r.stdout).toBe("");
+    expect(savedSheets()).toEqual([]);
   });
 
   test("session_card: false in config turns it off", async () => {
-    demoLibrary(20);
+    seedFrame(pathsOf(sb), { title: "Kept for site", fm: { for: "site" } });
     writeFileSync(join(sb.state, "config.json"), JSON.stringify({ digest: { session_card: false } }));
     const ui = join(sb.root, "site");
     mkdirSync(ui);
@@ -276,45 +260,5 @@ describe("claude-session", () => {
       expect(r.code).toBe(0);
       expect(r.stdout).toBe("");
     }
-  });
-});
-
-describe("looksLikeUiWork", () => {
-  const dirs = (files: Record<string, string>) => {
-    const root = join(sb.root, `proj-${Math.random().toString(36).slice(2, 8)}`);
-    for (const [rel, body] of Object.entries(files)) {
-      mkdirSync(join(root, rel, ".."), { recursive: true });
-      writeFileSync(join(root, rel), body);
-    }
-    mkdirSync(root, { recursive: true });
-    return root;
-  };
-
-  test("stylesheets, html, tailwind config, UI frameworks in package.json, SwiftUI and Compose sources count", () => {
-    expect(looksLikeUiWork(dirs({ "a.css": "" }))).toBe(true);
-    expect(looksLikeUiWork(dirs({ "index.html": "" }))).toBe(true);
-    expect(looksLikeUiWork(dirs({ "tailwind.config.js": "" }))).toBe(true);
-    expect(looksLikeUiWork(dirs({ "package.json": '{"dependencies":{"react":"^19"}}' }))).toBe(true);
-    expect(looksLikeUiWork(dirs({ "package.json": '{"dependencies":{"next":"15"}}' }))).toBe(true);
-    expect(looksLikeUiWork(dirs({ "App/Home.swift": "import SwiftUI\nstruct Home: View {}" }))).toBe(true);
-    expect(looksLikeUiWork(dirs({ "ui/Screen.kt": "@Composable fun Screen() {}" }))).toBe(true);
-    expect(looksLikeUiWork(dirs({ "web/site.css": "" }))).toBe(true);
-  });
-
-  test("backend folders, deep files and dependency folders do not", () => {
-    expect(looksLikeUiWork(dirs({ "package.json": '{"dependencies":{"express":"^4"}}', "server.js": "" }))).toBe(false);
-    expect(looksLikeUiWork(dirs({ "Main.swift": "import Foundation" }))).toBe(false);
-    expect(looksLikeUiWork(dirs({ "a/b/c/deep.css": "" }))).toBe(false);
-    expect(looksLikeUiWork(dirs({ "node_modules/pkg/x.css": "", ".git/x.css": "" }))).toBe(false);
-    expect(looksLikeUiWork("/nonexistent/folder")).toBe(false);
-  });
-
-  test("a huge folder is cut off within the time budget", () => {
-    const root = join(sb.root, "huge");
-    mkdirSync(root);
-    for (let i = 0; i < 3000; i++) writeFileSync(join(root, `f${i}.txt`), "");
-    const t0 = performance.now();
-    looksLikeUiWork(root);
-    expect(performance.now() - t0).toBeLessThan(200);
   });
 });

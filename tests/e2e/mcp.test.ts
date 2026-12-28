@@ -23,12 +23,12 @@ function library() {
 }
 
 describe("the exact texts", () => {
-  test("instructions are the 491 characters of the PRD and every description is under 2,048", () => {
-    expect(INSTRUCTIONS).toHaveLength(491);
-    expect(INSTRUCTIONS.startsWith("Lightwell is the owner's local library of saved design references")).toBe(true);
+  test("instructions stay within the PRD cap and every description is under 2,048", () => {
+    expect(INSTRUCTIONS.length).toBeLessThanOrEqual(491);
+    expect(INSTRUCTIONS.startsWith("Lightwell holds the owner's saved design references")).toBe(true);
     expect(SEARCH_DESCRIPTION.length).toBeLessThan(2048);
     expect(GET_DESCRIPTION.length).toBeLessThan(2048);
-    expect(SEARCH_DESCRIPTION.startsWith("Search the owner's Lightwell taste library of saved design references")).toBe(true);
+    expect(SEARCH_DESCRIPTION.startsWith("Search the owner's saved design references")).toBe(true);
     expect(GET_DESCRIPTION.startsWith("Get one reference from the owner's Lightwell taste library by uid, frame id or absolute file path")).toBe(true);
     expect(SEARCH_INPUT_SCHEMA.additionalProperties).toBe(false);
     expect(SEARCH_INPUT_SCHEMA.required).toEqual(["query"]);
@@ -38,7 +38,7 @@ describe("the exact texts", () => {
 
 describe("search_references", () => {
   test("arguments are checked against the schema", () => {
-    expect(parseSearchArgs({ query: "grainy dusk" })).toMatchObject({ query: "grainy dusk", limit: 8, type: null, warmth: "any", light: "any" });
+    expect(parseSearchArgs({ query: "grainy dusk" })).toMatchObject({ query: "grainy dusk", limit: 5, type: null, warmth: "any", light: "any" });
     for (const bad of [null, [], {}, { query: "" }, { query: "  " }, { query: 3 }, { query: "x".repeat(301) }, { query: "x", limit: 0 }, { query: "x", limit: 21 }, { query: "x", limit: 1.5 }, { query: "x", type: "movie" }, { query: "x", warmth: "hot" }, { query: "x", light: "red" }, { query: "x", extra: 1 }]) {
       expect(typeof parseSearchArgs(bad)).toBe("string");
     }
@@ -181,7 +181,7 @@ describe("over stdio", () => {
   test("the client passes with the daemon down", async () => {
     const lines = await run(["--no-daemon"]);
     expect(lines.at(-1)).toBe("MCP PASS");
-    expect(lines.join("\n")).toMatch(/instructions=491\nsearch_ok=true chars=\d+\nget_ok=true\nunknown_isError=true/);
+    expect(lines.join("\n")).toMatch(/instructions=\d+\nsearch_ok=true chars=\d+\nget_ok=true\nunknown_isError=true/);
   }, 60_000);
 
   test("the client passes with the daemon up", async () => {

@@ -1,10 +1,13 @@
 import { get, patch, post, qs } from "./api.js";
-import { applyDimming, initRoving } from "./components/frame.js";
+import { clipsChanged, initClips } from "./components/clips.js";
 import { nudge, resetDials } from "./components/dials.js";
+import { applyDimming, frameItem, initRoving } from "./components/frame.js";
+import { hideTip, initTips, tipShown } from "./components/tips.js";
+import { forgetPlaces, layoutWalls, watchWalls } from "./components/wall.js";
 import { $, $$, announce, clear, copyText, debounce, h, keptMark, say } from "./dom.js";
 import { dials, dialsOn, frames, local, on } from "./store.js";
 import { go, hashFor, parse } from "./router.js";
-import { composeTable, groupSection, quietNote, renderTable, TABLE_PINS, watchFinish, watchSeen } from "./views/table.js";
+import { composeTable, renderTable, TABLE_PINS, watchFinish, watchSeen } from "./views/table.js";
 
 const AWAY_MS = 60 * 60 * 1000;
 const BASES = new Set(["table", "sheets", "sweep", "group", "settings", "setup"]);
@@ -36,6 +39,7 @@ const S = {
 };
 
 const base = () => $("#base");
+const DEEP_LINK = '.places a[data-place="deep"]';
 const modules = {};
 const load = (name) => (modules[name] ??= import(`./views/${name}.js`));
 
@@ -44,34 +48,30 @@ const load = (name) => (modules[name] ??= import(`./views/${name}.js`));
 function chrome(data) {
   $("#search").hidden = !data || data.total === 0;
   const dialsOk = Boolean(data?.dials);
-  $("#dials").hidden = !dialsOk;
   $("#light-btn").hidden = !dialsOk;
-  if (!dialsOk && dialsOn()) resetDials();
+  if (!dialsOk) {
+    showDials(false);
+    if (dialsOn()) resetDials();
+  }
   syncDials();
-  syncHint();
 }
-
-// The one-line hint under the header shows until the first slide, and stays gone after (storage permitting).
-let hintSeen = local.get("dial-hint-seen", false) === true;
 
 function syncDials() {
   $("#dials").toggleAttribute("data-set", dialsOn());
+  $("#light-btn").classList.toggle("is-set", dialsOn());
 }
 
-function syncHint() {
-  const el = $("#dial-hint");
-  el.classList.remove("is-fading");
-  el.hidden = hintSeen || $("#dials").hidden || S.loupeOpen || S.baseName !== "table";
-}
-
-// A slide only fades the line and keeps its place, so nothing on the page moves under the hand. The line folds away with the next view.
-function hintDone({ fold = false } = {}) {
-  if (!hintSeen) {
-    hintSeen = true;
-    local.set("dial-hint-seen", true);
-    $("#dial-hint").classList.add("is-fading");
-  }
-  if (fold) syncHint();
+const dialsOpen = () => !$("#dials").hidden;
+function showDials(open) {
+  const panel = $("#dials");
+  const btn = $("#light-btn");
+  panel.hidden = !open;
+  btn.setAttribute("aria-expanded", String(open));
+  if (!open) return;
+  const b = btn.getBoundingClientRect();
+  const a = $("#app").getBoundingClientRect();
+  panel.style.left = `${Math.max(8, Math.min(b.left - a.left, a.width - panel.offsetWidth - 8))}px`;
+  panel.style.top = `${b.bottom - a.top + 4}px`;
 }
 
 function unauthorized() {
@@ -130,12 +130,11 @@ const tableActions = {
     local.set("putback", all);
     S.data.putBack = true;
     const old = $(".lead", S.tableEl);
-    const fresh = renderTable(S.data, tableActions);
-    old.replaceWith($(".lead", fresh));
+    old.replaceWith($(".lead", renderTable({ ...S.data, fresh: [], rows: [], offered: [] }, tableActions)));
+    layoutWalls(S.tableEl, true);
     announce("Put back. Another one next time.");
-    $("#lead-h", S.tableEl)?.focus?.();
+    $("#main").focus({ preventScroll: true });
   },
-  regroup: (strip) => go(`#/group/${encodeURIComponent(strip.slug)}?regroup=1`),
   async pin(strip) {
     try {
       if (await pinFromElsewhere(strip)) $(`[data-ledge="pinned"][data-strip="${CSS.escape(strip.slug)}"] a`, S.tableEl)?.focus();
@@ -143,59 +142,64 @@ const tableActions = {
       say(e.message, { assertive: true });
     }
   },
-  async unpin(strip, sec) {
+  // Changes the name where it stands, so nothing on the table moves.
+  async rename(strip, title) {
+    try {
+      Object.assign(strip, await patch(`/api/strips/${encodeURIComponent(strip.slug)}`, { title }));
+    } catch (e) {
+      say(e.message, { assertive: true });
+      return false;
+    }
+    const sec = $(`[data-ledge][data-strip="${CSS.escape(strip.slug)}"]`, S.tableEl);
+    if (sec) {
+      $(".ledge-link", sec).textContent = strip.title;
+      $("[data-act=rename]", sec).setAttribute("aria-label", `Rename ${strip.title}`);
+      const pin = $("[data-act=pin], [data-act=unpin]", sec);
+      pin.setAttribute("aria-label", pin.dataset.act === "unpin" ? `Unpin ${strip.title}` : `Pin ${strip.title} to the table`);
+      $("ul.wall", sec)?.setAttribute("aria-label", `${strip.title}, ${pin.dataset.act === "unpin" ? "pinned group" : "a group not on the table"}`);
+    }
+    import("./views/loupe.js").then((m) => m.dropStripCache());
+    announce("Saved.");
+    return true;
+  },
+  async unpin(strip) {
     try {
       await patch(`/api/strips/${encodeURIComponent(strip.slug)}`, { pinned: false });
     } catch (e) {
       say(e.message, { assertive: true });
       return;
     }
-    const next = sec.nextElementSibling;
-    sec.remove();
+    const i = S.data.rows.findIndex((g) => g.strip.slug === strip.slug);
     S.data.rows = S.data.rows.filter((g) => g.strip.slug !== strip.slug);
-    if (!S.data.rows.length && S.data.total > 1 && !$(".quiet-note", S.tableEl)) $(".handle", S.tableEl)?.before(quietNote());
-    (next?.querySelector("a, button") ?? $(".handle a", S.tableEl))?.focus();
+    repaintTable();
+    const next = S.data.rows[Math.min(i, S.data.rows.length - 1)];
+    (next ? $(`[data-strip="${CSS.escape(next.strip.slug)}"] a`, S.tableEl) : $(".places a"))?.focus({ preventScroll: true });
     say(`Unpinned. ${strip.title} is in Deep.`);
   },
-  rename(strip, sec, trigger) {
-    const link = $(".ledge-link", sec);
-    const head = link.parentElement;
-    const input = h("input", { class: "rename", type: "text", value: strip.title, "aria-label": `Rename ${strip.title}`, maxlength: "80" });
-    let done = false;
-    const finish = async (save) => {
-      if (done) return;
-      done = true;
-      const title = input.value.trim();
-      input.replaceWith(link);
-      head.hidden = false;
-      if (save && title && title !== strip.title) {
-        try {
-          const info = await patch(`/api/strips/${encodeURIComponent(strip.slug)}`, { title });
-          strip.title = info.title;
-          link.textContent = info.title;
-          say(`Renamed. The file name stays ${info.slug}.`);
-        } catch (e) {
-          say(e.message, { assertive: true });
-        }
-      }
-      trigger.focus();
-    };
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        finish(true);
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        finish(false);
-      }
-    });
-    input.addEventListener("blur", () => finish(true));
-    link.replaceWith(input);
-    input.focus();
-    input.select();
-  },
 };
+
+// Pins changed: the same visit, set again from what is already loaded. Frames of the other rows keep their order.
+function repaintTable() {
+  const el = renderTable(S.data, tableActions);
+  mountTable(el);
+}
+
+function mountTable(el) {
+  S.stopSeen?.();
+  S.stopFinish?.();
+  el.hidden = Boolean(S.baseName && S.baseName !== "table");
+  const top = base().scrollTop;
+  if (S.tableEl?.isConnected) S.tableEl.replaceWith(el);
+  else base().append(el);
+  S.tableEl = el;
+  layoutWalls(el);
+  if (!el.hidden) base().scrollTop = top;
+  applyDimming(el);
+  initRoving(el);
+  S.stopSeen = watchSeen(el, base());
+  S.stopFinish = watchFinish(el, () => !S.tableEl?.isConnected || S.tableEl !== el);
+  clipsChanged();
+}
 
 export async function pinFromElsewhere(strip) {
   const pinned = (await get("/api/strips")).items.filter((s) => s.pinned);
@@ -228,28 +232,15 @@ export async function refreshPinned() {
       g = { strip, members, tags: [...freq].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t]) => t) };
     }
     g.strip = strip;
-    g.face = g.members.filter((f) => !fresh.has(f.uid)).slice(0, 18);
+    g.face = g.members.filter((f) => !fresh.has(f.uid)).slice(0, 24);
     rows.push(g);
   }
   S.data.rows = rows;
   if (rows.length) S.data.offered = [];
-  if (!S.tableEl) return;
-  $$('[data-ledge="pinned"]', S.tableEl).forEach((n) => n.remove());
-  if (rows.length) $$('[data-ledge="offered"]', S.tableEl).forEach((n) => n.remove());
-  const before = $('[data-ledge="deep"]', S.tableEl) ?? null;
-  const hasNote = $(".quiet-note", S.tableEl);
-  rows.forEach((g, i) => {
-    const sec = groupSection(g, tableActions, i);
-    if (before) before.before(sec);
-    else S.tableEl.append(sec);
-  });
-  if (rows.length && hasNote) hasNote.remove();
-  initRoving(S.tableEl);
+  if (S.tableEl) repaintTable();
 }
 
 async function newVisit({ keepRoute = true } = {}) {
-  S.stopSeen?.();
-  S.stopFinish?.();
   const seq = ++S.seq;
   let data;
   try {
@@ -262,15 +253,9 @@ async function newVisit({ keepRoute = true } = {}) {
   S.data = data;
   S.unauthorized = false;
   S.visitAt = Date.now();
+  forgetPlaces();
   chrome(data);
-  const el = renderTable(data, tableActions);
-  el.hidden = Boolean(S.baseName && S.baseName !== "table");
-  if (S.tableEl) S.tableEl.replaceWith(el);
-  S.tableEl = el;
-  if (!S.tableEl.isConnected) base().append(el);
-  initRoving(el);
-  S.stopSeen = watchSeen(el, base());
-  S.stopFinish = watchFinish(el, () => !S.tableEl?.isConnected);
+  mountTable(renderTable(data, tableActions));
   local.set("last-visit", new Date().toISOString());
   if (!keepRoute) go(hashFor.table());
 }
@@ -292,21 +277,13 @@ async function admitFresh(list, { announceIt = false } = {}) {
     await newVisit();
     return incoming;
   }
-  const { frameItem } = await import("./components/frame.js");
-  if (S.data !== data || !S.tableEl) return incoming;
-  const fresh = incoming.filter((f) => !onScreen(f.uid));
-  if (!fresh.length) return incoming;
-  data.fresh = [...fresh, ...data.fresh].slice(0, 24);
+  data.fresh = [...incoming, ...data.fresh].slice(0, 24);
   data.total = Math.max(data.total, 2);
-  const row = $('[data-ledge="fresh"] .row', S.tableEl);
-  if (row) {
-    for (const f of [...fresh].reverse()) row.prepend(frameItem(f, { row: "fresh" }));
-  } else {
-    const built = renderTable({ ...data, rows: [], offered: [], lead: null }, tableActions);
-    const sec = $('[data-ledge="fresh"]', built);
-    const lead = $(".lead", S.tableEl);
-    if (sec) (lead ? lead.after(sec) : S.tableEl.firstChild.after(sec));
-  }
+  const wall = $('[data-ledge="fresh"] ul.wall', S.tableEl);
+  if (wall) {
+    for (const f of [...incoming].reverse()) wall.prepend(frameItem(f, { row: "fresh" }));
+    layoutWalls(S.tableEl);
+  } else repaintTable();
   initRoving(S.tableEl);
   if (announceIt) announce("New frames are on Fresh.");
   return incoming;
@@ -343,8 +320,10 @@ async function frontReturn({ quiet = false } = {}) {
 
 async function showBase(name, id, params) {
   const same = S.baseName === name && S.baseId === id && name === "table";
-  if (same) {
-    $("#base").scrollTop = S.tableScroll;
+  if (same) return;
+  if (S.baseName === name && name === "settings" && S.baseEl) {
+    S.baseId = id;
+    S.baseEl.goTo?.(id);
     return;
   }
   if (S.baseName === "table" && S.tableEl && !S.tableEl.hidden) S.tableScroll = base().scrollTop;
@@ -355,22 +334,23 @@ async function showBase(name, id, params) {
   }
   S.baseName = name;
   S.baseId = id;
+  const visit = (S.visit = {}); // a page that arrives after a newer one was asked for is dropped
   if (name === "table") {
     if (!S.tableEl) await newVisit();
     S.tableEl.hidden = false;
+    layoutWalls(S.tableEl);
     base().scrollTop = S.tableScroll;
     setTitle("");
     return;
   }
   if (S.tableEl) S.tableEl.hidden = true;
   const mod = await load(name === "group" ? "strip" : name);
-  const seq = S.seq;
   const el = await mod.render({ id, params, go });
-  if (S.baseName !== name || S.baseId !== id) return;
-  void seq;
+  if (S.visit !== visit) return;
   base().append(el);
   S.baseEl = el;
   base().scrollTop = 0;
+  layoutWalls(el);
   initRoving(el);
   applyDimming(el);
   setTitle(el.dataset.title || TITLES[name] || "");
@@ -379,13 +359,14 @@ async function showBase(name, id, params) {
     target.tabIndex = -1;
     target.focus({ preventScroll: true });
   }
+  if (id) el.goTo?.(id);
 }
 
-async function openDeep(q) {
+async function openDeep(q, type) {
   const layer = $("#deep");
   if (!S.deepOpen) {
     const a = document.activeElement;
-    S.deepReturn = a && base().contains(a) ? selectorOf(a) : "[data-handle]";
+    S.deepReturn = a && base().contains(a) ? selectorOf(a) : DEEP_LINK;
     S.deepOpen = true;
     layer.hidden = false;
     base().inert = true;
@@ -394,7 +375,7 @@ async function openDeep(q) {
   if (!S.deepView) {
     S.deepView = mod.createDeep(layer);
   }
-  await S.deepView.show(q);
+  await S.deepView.show(q, type);
   initRoving(layer);
   applyDimming(layer);
   setTitle(q ? `${q}` : "Deep");
@@ -429,15 +410,18 @@ async function openLoupe(uid) {
   if (!S.loupeOpen) {
     S.loupeOpen = true;
     layer.hidden = false;
-    base().inert = true;
-    $("#deep").inert = true;
+    for (const id of ["top", "main", "dials"]) $(`#${id}`).inert = true;
+    showDials(false);
   }
   const mod = await load("loupe");
   const originRect = S.loupeOrigin;
   S.loupeOrigin = null;
   await mod.renderLoupe(layer, uid, { row: S.loupeRow, rowKey: S.loupeRowKey, step: stepLoupe, close: closeLoupeRoute, from: S.loupeFrom, originRect });
+  clipsChanged();
   setTitle(frames.get(uid)?.title ?? "");
-  $("h1", layer)?.focus({ preventScroll: true });
+  const note = parse().params.get("note") === "1" && $("[data-note]", layer);
+  if (note) note.focus();
+  else $("h1", layer)?.focus({ preventScroll: true });
 }
 
 function closeLoupe() {
@@ -446,7 +430,7 @@ function closeLoupe() {
   layer.hidden = true;
   delete layer.dataset.shown;
   clear(layer);
-  $("#deep").inert = false;
+  for (const id of ["top", "main", "dials"]) $(`#${id}`).inert = false;
   base().inert = S.deepOpen;
 }
 
@@ -460,23 +444,23 @@ function stepLoupe(d) {
   const next = S.loupeRow[i + d];
   if (!next) return;
   S.loupeReturn = `[data-row="${S.loupeRowKey}"][data-frame="${next}"]`;
+  S.loupeStepped = true;
   go(hashFor.loupe(next), { replace: true });
 }
 
 function selectorOf(el) {
   if (el.matches?.("button.frame[data-frame]")) return `button.frame[data-row="${el.dataset.row}"][data-frame="${el.dataset.frame}"]`;
   if (el.id) return `#${CSS.escape(el.id)}`;
-  if (el.dataset?.handle !== undefined) return "[data-handle]";
-  return "[data-handle]";
+  return DEEP_LINK;
 }
 
-function restore(sel) {
+function restore(sel, still = false) {
   const apply = () => {
     const el = sel && document.querySelector(sel);
     if (el && !el.closest("[inert]") && !el.closest("[hidden]")) {
       if (!el.matches("a[href],button,input,[tabindex]")) el.tabIndex = -1;
       el.focus({ preventScroll: true });
-      el.scrollIntoView({ block: "nearest", inline: "nearest" });
+      if (!still) el.scrollIntoView({ block: "nearest", inline: "nearest" });
       return true;
     }
     return false;
@@ -502,7 +486,7 @@ async function route() {
     if (r.name === "deep") {
       await showBase("table", null);
       if (seq !== routeSeq) return;
-      await openDeep(r.q);
+      await openDeep(r.q, r.params.get("type") ?? "");
     } else {
       if (S.deepOpen) closeDeep();
       const name = BASES.has(r.name) ? r.name : "table";
@@ -510,18 +494,20 @@ async function route() {
     }
   }
   if (seq !== routeSeq) return;
+  hideTip();
+  clipsChanged();
   const q = $("#q");
   if (document.activeElement !== q) q.value = r.name === "deep" ? r.q : r.name === "loupe" ? q.value : "";
-  if (wasLoupe && !S.loupeOpen && location.hash === S.loupeFrom) restore(S.loupeReturn);
+  $("#clear").hidden = !q.value;
+  if (wasLoupe && !S.loupeOpen && location.hash === S.loupeFrom) restore(S.loupeReturn, !S.loupeStepped); // back on the same print: nothing moves
   else if (wasDeep && !S.deepOpen && S.baseName === "table") restore(S.deepReturn);
   for (const a of $$(".places a")) {
-    const on_ = a.dataset.place === S.baseName && !S.deepOpen && !S.loupeOpen;
+    const on_ = !S.loupeOpen && (S.deepOpen ? a.dataset.place === "deep" : a.dataset.place === S.baseName);
     if (on_) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
   checkDialNote();
   syncDials();
-  syncHint();
 }
 
 // First run only: an empty library on a browser that has never been through Setup lands there once.
@@ -538,44 +524,51 @@ async function maybeSetup(name) {
 
 // ------------------------------------------------------------------ frames: roving focus, opening, dials
 
+const shownIn = (list) => $$("li:not(.over):not([hidden]) button.frame", list);
 function rove(btn, key) {
   const list = btn.closest("ul");
-  const btns = $$("button.frame", list);
+  const btns = shownIn(list);
   const i = btns.indexOf(btn);
   let target = null;
-  if (key === "ArrowRight") target = btns[i + 1];
-  else if (key === "ArrowLeft") target = btns[i - 1];
+  if (key === "ArrowRight" || key === "ArrowLeft") {
+    // Beside the lead a group has two rows; left and right stay in the one they are in.
+    const lane = btns.filter((b) => b.parentElement.dataset.lane === btn.parentElement.dataset.lane);
+    target = lane[lane.indexOf(btn) + (key === "ArrowRight" ? 1 : -1)];
+  }
   else if (key === "Home") target = btns[0];
   else if (key === "End") target = btns[btns.length - 1];
   else {
-    const layer = btn.closest("#loupe, #deep, #base");
-    const lists = $$("ul.row, ul.grid, ul.lead-frame", layer).filter((x) => x.querySelector("button.frame"));
-    const next = lists[lists.indexOf(list) + (key === "ArrowDown" ? 1 : -1)];
-    if (next) {
-      const x = btn.getBoundingClientRect().left;
-      let best = 1e9;
-      for (const c of $$("button.frame", next)) {
-        const d = Math.abs(c.getBoundingClientRect().left - x);
-        if (d < best) {
-          best = d;
-          target = c;
-        }
+    // Up and down go to the nearest print in the next row, wherever that row is.
+    const down = key === "ArrowDown";
+    const me = btn.getBoundingClientRect();
+    const mid = me.left + me.width / 2;
+    let best = Infinity;
+    for (const c of $$("ul.wall, ul.lead-frame, ul.one", btn.closest(".layer, #base")).flatMap(shownIn)) {
+      const r = c.getBoundingClientRect();
+      const gap = down ? r.top - me.bottom : me.top - r.bottom;
+      if (c === btn || !r.width || gap < -2) continue;
+      const aside = Math.max(0, r.left - mid, mid - r.right);
+      const cost = gap * 4 + aside;
+      if (cost < best) {
+        best = cost;
+        target = c;
       }
     }
   }
   if (target) {
-    target.focus();
+    target.focus({ preventScroll: true });
     target.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 }
 
 function openFrame(btn) {
   const list = btn.closest("ul");
-  S.loupeRow = list ? $$("button.frame", list).map((b) => b.dataset.frame) : [btn.dataset.frame];
+  S.loupeRow = list ? shownIn(list).map((b) => b.dataset.frame) : [btn.dataset.frame];
   S.loupeRowKey = btn.dataset.row;
   if (!S.loupeOpen) {
     S.loupeFrom = location.hash || "#/table";
     S.loupeReturn = selectorOf(btn);
+    S.loupeStepped = false;
     S.loupeOrigin = btn.getBoundingClientRect();
   }
   go(hashFor.loupe(btn.dataset.frame));
@@ -605,16 +598,10 @@ on("pinned-changed", () => {
   refreshPinned().catch(() => {});
 });
 
-on("dials", (d) => {
+on("dials", () => {
   applyDimming(document);
   checkDialNote();
-  if (d?.user) hintDone();
   syncDials();
-});
-
-$("#dial-hint-ok").addEventListener("click", () => {
-  hintDone({ fold: true });
-  $("#main").focus({ preventScroll: true });
 });
 
 $("#dial-reset").addEventListener("click", () => {
@@ -622,6 +609,17 @@ $("#dial-reset").addEventListener("click", () => {
   announce("Colour and light are back in the middle.");
   $("[data-dial=temperature]")?.focus({ preventScroll: true });
 });
+$("#light-btn").addEventListener("click", () => {
+  showDials(!dialsOpen());
+  if (dialsOpen()) $("[data-dial=temperature]").focus({ preventScroll: true });
+});
+document.addEventListener("pointerdown", (e) => {
+  if (dialsOpen() && !e.target.closest("#dials, #light-btn")) showDials(false);
+});
+
+initTips($("#tip"));
+initClips($("#clips-btn"));
+watchWalls([$("#base"), $("#deep")]);
 
 // ------------------------------------------------------------------ search over the glass
 
@@ -639,13 +637,15 @@ $("#search").addEventListener("submit", (e) => {
   if ($("#q").value.trim()) S.focusResults = true;
   runSearch.flush();
 });
-$("#q").addEventListener("input", runSearch);
-
-$("#light-btn").addEventListener("click", () => {
-  const top = $("#top");
-  const open = !top.classList.contains("show-light");
-  top.classList.toggle("show-light", open);
-  $("#light-btn").setAttribute("aria-expanded", String(open));
+$("#q").addEventListener("input", () => {
+  $("#clear").hidden = !$("#q").value;
+  runSearch();
+});
+$("#clear").addEventListener("click", () => {
+  $("#q").value = "";
+  $("#clear").hidden = true;
+  $("#q").focus();
+  if (S.deepOpen) go(hashFor.deep(""), { replace: true });
 });
 
 // ------------------------------------------------------------------ events
@@ -773,13 +773,12 @@ function metaKeys(e) {
     }
     return;
   }
-  const head = t.closest?.(".ledge-head");
-  const sec = head?.closest('[data-ledge="pinned"]');
-  if (mod && e.shiftKey && sec) {
+  const sec = t.closest?.('[data-ledge="pinned"]');
+  if (mod && e.shiftKey && sec && t.closest(".ledge-head")) {
     if (e.key.toLowerCase() === "p") {
       e.preventDefault();
       const g = S.data.rows.find((x) => x.strip.slug === sec.dataset.strip);
-      if (g) tableActions.unpin(g.strip, sec);
+      if (g) tableActions.unpin(g.strip);
     } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
       e.preventDefault();
       moveRow(sec, e.key === "ArrowUp" ? -1 : 1);
@@ -804,15 +803,19 @@ export async function moveRow(sec, dir) {
   }
   [rows[i], rows[j]] = [rows[j], rows[i]];
   rows.forEach((g, k) => (g.strip.order = k));
-  const other = dir < 0 ? sec.previousElementSibling : sec.nextElementSibling;
-  if (dir < 0) other.before(sec);
-  else other.after(sec);
-  $("a", sec)?.focus();
+  repaintTable();
+  $(`[data-ledge="pinned"][data-strip="${CSS.escape(a.slug)}"] a`, S.tableEl)?.focus();
   announce(`${a.title} moved ${dir < 0 ? "up" : "down"}.`);
 }
 
 function onEscape(e) {
   const active = document.activeElement;
+  if (tipShown()) hideTip();
+  if (dialsOpen()) {
+    showDials(false);
+    $("#light-btn").focus();
+    return;
+  }
   const head = active?.closest?.(".ledge-head");
   if (head && !head.classList.contains("dismissed") && (head.matches(":hover") || head.matches(":focus-within"))) {
     head.classList.add("dismissed");

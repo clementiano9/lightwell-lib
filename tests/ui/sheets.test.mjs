@@ -142,15 +142,18 @@ describe("sheets", () => {
     assert.ok((await row.locator(".chip-sw").count()) >= 3);
     const seen = (await entry.locator(".entry-text > *").allInnerTexts()).join(" ");
     assert.doesNotMatch(seen, /\b[0-9a-f]{6}\b/i, "no hex string in the entry text");
-    const hx = row.locator(".hx");
-    assert.equal(await hx.isVisible(), false);
+    const tip = page.locator("#tip");
+    assert.equal(await tip.isVisible(), false);
     await row.hover();
-    assert.equal(await hx.isVisible(), true);
-    assert.match(await hx.innerText(), /\b[0-9a-f]{6}\b/);
+    await tip.waitFor();
+    assert.match(await tip.innerText(), /\b[0-9a-f]{6}\b/);
     await page.mouse.move(5, 5);
-    assert.equal(await hx.isVisible(), false);
-    await row.focus();
-    assert.equal(await hx.isVisible(), true);
+    assert.equal(await tip.isVisible(), false);
+    for (let i = 0; i < 12 && !(await page.evaluate(() => document.activeElement?.matches(".chips"))); i++) {
+      if (i === 0) await entry.locator("button.frame").focus();
+      await page.keyboard.press("Tab");
+    }
+    assert.equal(await tip.isVisible(), true, "at once on keyboard focus");
     assert.match(await row.getAttribute("aria-label"), /^Palette: [0-9a-f]{6}/);
     const patchRow = page.locator("[data-patch] .chips");
     assert.equal(await patchRow.count(), 1);
@@ -161,7 +164,7 @@ describe("sheets", () => {
     await context.close();
   });
 
-  test("a sheet reads task first: the stamp, the task in the title role, one quiet meta line, then the entries", async () => {
+  test("a sheet reads task first: the stamp, the task in the title role, then the entries; the harness and time are in the list, and on the sheet when the list is above it", async () => {
     const { page, context } = await openApp(browser, app, { hash: `#/sheets/${sheet.sheet_id}` });
     await page.waitForSelector("[data-sheet] .entry");
     const box = (sel) => page.locator(`[data-sheet] ${sel}`).first().evaluate((e) => {
@@ -170,17 +173,21 @@ describe("sheets", () => {
     });
     const stamp = await box("[data-stamp]");
     const task = await box(".sheet-task-line");
-    const meta = await box(".sheet-meta");
     const first = await box(".entry");
-    assert.ok(stamp.top < task.top && task.top < meta.top && meta.top < first.top, JSON.stringify([stamp.top, task.top, meta.top, first.top]));
+    assert.ok(stamp.top < task.top && task.top < first.top, JSON.stringify([stamp.top, task.top, first.top]));
     assert.deepEqual([task.size, task.line, task.weight], [26, 32, "400"], "the task is the title role, not display (40/44) and not a size of its own");
     assert.match(task.family, /Newsreader/);
-    assert.ok(stamp.size <= 13 && meta.size <= 13, "stamp and meta stay small");
+    assert.ok(stamp.size <= 13, "the stamp stays small");
+    assert.equal(await page.locator("[data-sheet] .sheet-meta").isVisible(), false);
+    assert.match(await page.locator("[data-sheet-link][aria-current=page] .sheet-who").innerText(), /\d\d:\d\d$/);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const meta = await box(".sheet-meta");
+    assert.ok(meta.size <= 13 && meta.top > (await box(".sheet-task-line")).top);
     assert.match(meta.text, /^[a-z][\w ]* · \d{1,2} \w{3}( \d{4})? \d\d:\d\d$/);
     await context.close();
   });
 
-  test("an entry leads with its picture, then a heading, a quiet type and mood line, and the why as a sentence", async () => {
+  test("an entry leads with its picture, then a heading, the why as a sentence, and its colours", async () => {
     const { page, context } = await openApp(browser, app, { hash: `#/sheets/${sheet.sheet_id}` });
     await page.waitForSelector("[data-sheet] .entry");
     const entries = page.locator("[data-sheet] .entry");
@@ -191,12 +198,10 @@ describe("sheets", () => {
       const entry = entries.nth(i);
       const title = await entry.locator(".entry-title b").evaluate((e) => ({ size: parseFloat(getComputedStyle(e).fontSize), line: parseFloat(getComputedStyle(e).lineHeight), weight: getComputedStyle(e).fontWeight, text: e.innerText }));
       assert.deepEqual([title.size, title.line, title.weight], [17, 26, "600"], "the heading role");
-      const kind = await entry.locator(".entry-kind").innerText();
-      assert.match(kind, /^[a-z]+( · [a-z ]+)*$/, kind);
       const why = (await entry.locator(".why-line").innerText()).trim();
       assert.match(why, /^[A-Z].*\.$/, why);
       assert.doesNotMatch(why, /words:|owner note|palette near/);
-      assert.equal(await entry.locator(".entry-text > *").count() <= 4, true);
+      assert.equal(await entry.locator(".entry-text > *").count() <= 3, true);
       const rect = await entry.locator("button.frame").evaluate((e) => {
         const r = e.getBoundingClientRect();
         return { w: r.width, h: r.height };
@@ -228,26 +233,20 @@ describe("sheets", () => {
     await context.close();
   });
 
-  test("copy path sits at the end of the quiet meta line, appears on hover or keyboard focus of the entry, and says it copied", async () => {
+  test("copying the path is one icon beside the name; it appears on hover or keyboard focus of the entry, and says it copied", async () => {
     const { page, context } = await openApp(browser, app, { hash: `#/sheets/${sheet.sheet_id}` });
     await page.waitForSelector("[data-sheet] .entry");
     const entry = page.locator("[data-sheet] .entry").nth(1);
-    const link = entry.locator(".entry-kind [data-act=copy-entry-path]");
+    const link = entry.locator(".entry-title [data-act=copy-entry-path]");
     const opacity = () => link.evaluate((e) => Number(getComputedStyle(e.closest(".entry-copy")).opacity));
     const title = (await entry.locator(".entry-title b").innerText()).trim();
-    assert.equal((await link.innerText()).trim(), "copy path");
-    assert.equal(await link.getAttribute("aria-label"), `copy path, ${title}`);
-    assert.match(await link.getAttribute("title"), /\/frames\/.+\.md$/);
+    assert.equal(await link.getAttribute("aria-label"), `Copy path, ${title}`);
     const place = await entry.evaluate((e) => {
-      const line = e.querySelector(".entry-kind");
-      const a = e.querySelector("[data-act=copy-entry-path]");
-      const cs = getComputedStyle(a);
-      const lr = line.getBoundingClientRect();
-      const ar = a.getBoundingClientRect();
-      return { size: cs.fontSize, family: cs.fontFamily, sameLine: ar.top >= lr.top - 1 && ar.bottom <= lr.bottom + 1, last: line.lastElementChild.contains(a), after: line.firstChild.textContent.length > 0 };
+      const mid = (x) => (x.getBoundingClientRect().top + x.getBoundingClientRect().bottom) / 2;
+      const line = e.querySelector(".entry-title");
+      return { off: Math.abs(mid(line.querySelector("b")) - mid(line.querySelector("[data-act=copy-entry-path]"))), last: line.lastElementChild.contains(e.querySelector("[data-act=copy-entry-path]")) };
     });
-    assert.deepEqual([place.size, place.sameLine, place.last, place.after], ["12px", true, true, true], "meta role, on the same line, after the type and mood");
-    assert.match(place.family, /Commissioner/);
+    assert.ok(place.off <= 1.5 && place.last, JSON.stringify(place));
 
     assert.equal(await opacity(), 0, "hidden at rest");
     await page.mouse.move(5, 5);
@@ -298,13 +297,13 @@ describe("sheets", () => {
     await context.close();
   });
 
-  test("the style guide, the exact text and the copy tools fold into one closed 'what the model received'", async () => {
+  test("the style guide, the exact text and the copy tools fold into one closed 'exact text'", async () => {
     const { page, context } = await openApp(browser, app, { hash: `#/sheets/${sheet.sheet_id}` });
     await page.waitForSelector("[data-sheet] .entry");
     assert.equal(await page.locator("[data-sheet] details").count(), 1);
     const box = page.locator("[data-sheet] details.received");
     assert.equal(await box.evaluate((e) => e.open), false);
-    assert.equal((await box.locator("summary").innerText()).trim(), "what the model received");
+    assert.equal((await box.locator("summary").innerText()).trim(), "exact text");
     assert.equal(await page.locator("[data-sheet] .terminal").isVisible(), false);
     assert.equal(await page.locator("[data-sheet] [data-patch]").isVisible(), false);
     const after = await page.evaluate(() => {
@@ -347,7 +346,7 @@ describe("sheets", () => {
     try {
       const { page, context } = await openApp(browser, empty, { hash: "#/sheets" });
       await page.waitForSelector("[data-view=sheets]");
-      assert.match(await page.locator("[data-view=sheets]").innerText(), /No AI has asked yet\. When one starts design work, what I handed it shows up here\./);
+      assert.match(await page.locator("[data-view=sheets]").innerText(), /No AI has asked yet\./);
       await context.close();
     } finally {
       await empty.stop();

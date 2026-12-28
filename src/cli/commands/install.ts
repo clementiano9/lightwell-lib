@@ -5,7 +5,7 @@ import { expandTilde } from "../../core/paths.ts";
 import type { Report } from "../../install/manifest.ts";
 import { CliError, EXIT, type Ctx } from "../ctx.ts";
 
-export const spec: FlagSpec = { "dry-run": "bool", project: "string", "mcp-mode": "string", "bake-env": "bool", bin: "string", target: "string" };
+export const spec: FlagSpec = { "dry-run": "bool", project: "string", "mcp-mode": "string", "bake-env": "bool", "every-prompt": "bool", bin: "string", target: "string" };
 
 const HARNESSES = ["claude", "codex", "gemini", "cursor"] as const;
 type Harness = (typeof HARNESSES)[number];
@@ -63,6 +63,7 @@ interface Run {
   bin: string;
   dryRun: boolean;
   mcpMode: "cli" | "direct";
+  everyPrompt: boolean;
 }
 
 // Each case names its module literally so the compiled binary bundles every installer.
@@ -72,7 +73,7 @@ async function runHarness(name: Harness, r: Run): Promise<Report> {
     case "claude": {
       const m = await import("../../install/claude.ts");
       const opts = { ...base, targets: m.claudeTargets(r.home, process.env, r.explicitHome) };
-      return r.uninstall ? m.uninstallClaude(opts) : m.installClaude({ ...opts, mcpMode: r.mcpMode });
+      return r.uninstall ? m.uninstallClaude(opts) : m.installClaude({ ...opts, mcpMode: r.mcpMode, everyPrompt: r.everyPrompt });
     }
     case "codex": {
       const m = await import("../../install/codex.ts");
@@ -101,10 +102,13 @@ async function runProject(project: string, r: Run): Promise<Report> {
 export default async function install(ctx: Ctx): Promise<number> {
   const action = ctx.cmd === "uninstall" ? "uninstall" : "install";
   const target = ctx.args[0];
-  if (!target) throw new CliError(EXIT.usage, `usage: taste ${action} <claude|codex|gemini|cursor|agents-md|shim|all> [--home <dir>] [--project <dir>] [--dry-run] [--mcp-mode cli|direct] [--json]`);
+  if (!target) throw new CliError(EXIT.usage, `usage: taste ${action} <claude|codex|gemini|cursor|agents-md|shim|all> [--home <dir>] [--project <dir>] [--dry-run] [--mcp-mode cli|direct] [--every-prompt] [--json]`);
   if (!TARGETS.includes(target)) throw new CliError(EXIT.usage, `unknown target '${target}'`);
   const mcpMode = ctx.str("mcp-mode") ?? "cli";
   if (mcpMode !== "cli" && mcpMode !== "direct") throw new CliError(EXIT.usage, "--mcp-mode must be cli or direct");
+
+  const everyPrompt = ctx.bool("every-prompt");
+  if (everyPrompt && (action !== "install" || target !== "claude")) throw new CliError(EXIT.usage, "--every-prompt is only for taste install claude");
 
   const homeFlag = ctx.str("home");
   const { resolveIntegrationBin, resolveShimTarget, shimPath } = await import("../../install/bin.ts");
@@ -122,6 +126,7 @@ export default async function install(ctx: Ctx): Promise<number> {
     bin: target === "shim" ? "" : uninstall ? (binFlag ? resolveShimTarget(binFlag) : safeBin(resolveShimTarget)) : installsShim && !binFlag ? shimPath(home) : resolveIntegrationBin(home, binFlag),
     dryRun: ctx.bool("dry-run"),
     mcpMode,
+    everyPrompt,
   };
 
   const jobs: Array<() => Promise<Report>> = [];

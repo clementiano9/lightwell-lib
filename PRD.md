@@ -2,7 +2,7 @@
 
 **Product:** Lightwell (CLI `taste`, library folder `~/Taste`) · **Stage:** UxPipeline Step 9, build handoff · **Date:** 2026-10-01 · **Owner and sole confirmed user:** Clement
 **Inputs:** `ux-steps/step-2-waad-urd.md` (URD-01..27, roles R1-R4), `step-3-problem-definition.md` (DR-01..35, EG-01..09, T-01..08), `step-4-ideation.md` (Direction A, The Light Table), `research/stream-5-performance-technical.md` (WAN-301..318), `DECISIONS.md`.
-**Open inputs:** Steps 5-8 are unwritten. Screen specs here follow the Step 4 sketches; Step 6 wireframes and Step 7 tokens replace them when they land (IMPLEMENTATION_PLAN M3-T0).
+**Open inputs:** Steps 5-8 are done (`ux-steps/INDEX.md`). Screen specs are in `ux-steps/step-5-ia.md`, `step-6-wireframes.md`, `step-6b-wireframes.html` and `step-7-visual.md`; the design system and tokens are in `ux-steps/UX-DESIGN-SYSTEM.md` and `design-tokens.css`.
 **Companion:** `IMPLEMENTATION_PLAN.md` (milestones M0-M7, acceptance tests, gates, risk spikes).
 
 ## 1. Overview and objectives
@@ -14,7 +14,7 @@ Lightwell is a local-first reference library for one creator on one Mac. Anythin
 | O1 | Keep anything in one gesture, nothing asked | invoke-to-return; prompts at save | < 1 s; 0 (P1, URD-01) |
 | O2 | Owner knows it is kept | mark latency; duplicate saves within 5 min | < 300 ms; < 1% (P2, URD-02, URD-03) |
 | O3 | Find by what it is | found within 2 queries; text screenshots findable by their words | > 80%; > 90% (P4, URD-06) |
-| O4 | AI gets taste on every relevant prompt, visibly | sheet on design prompts; sheet size; stamp present | > 95%; < 8,000 chars; > 95% (P8, URD-23, URD-24, URD-26) |
+| O4 | AI gets taste on every relevant prompt, visibly | Claude asks on design tasks; sheets on other tasks; sheet size; stamp present | > 95% of live design prompts; 0 of 8 live other prompts; < 8,000 chars; every sheet (P8, URD-23, URD-24, URD-26) |
 | O5 | Files are the product | export round-trip loss; network calls with cloud off | 0; 0 (P7, URD-17, URD-18) |
 | O6 | Calm, owned, inhabited | session p95; notes per 10 frames; auto-tag overrides after month 2 | < 20 min; >= 1; < 15% (P5, P6) |
 
@@ -50,14 +50,14 @@ Lightwell is a local-first reference library for one creator on one Mac. Anythin
 
 | F | Feature | DR | URD | M | MoSCoW |
 |---|---|---|---|---|---|
-| F-01 | Region-screenshot hotkey (default Ctrl+Cmd+K, the IA chord) in Lightwell Agent; no permission dialog | DR-01, DR-07 | URD-01, URD-27 | M6 | Must |
+| F-01 | Region-screenshot hotkey (default Ctrl+Cmd+K, the IA chord) in Lightwell.app; no permission dialog | DR-01, DR-07 | URD-01, URD-27 | M6 | Must |
 | F-02 | Chrome MV3 extension: page, selection, image, video, link; native messaging to `taste native-host`; mark in page | DR-02, DR-08 | URD-01, URD-27 | M6 | Must |
 | F-03 | `taste add <url or path or ->` and drop folder `~/Taste/inbox` | DR-03 | URD-01 | M0, M2 | Must |
 | F-04 | Phone: iOS Shortcut in the share sheet saves to an iCloud Drive inbox the daemon watches | DR-04 | URD-04 | M7 | Should |
 | F-05 | Voice notes transcribed on-device (Speech framework) | DR-05 | URD-01, URD-18 | M7 | Should |
 | F-06 | Raycast script command and Finder Quick Action | DR-06 | URD-01 | M6 | Could |
 | F-07 | Nothing asked at save; optional note and `for:` offered after the mark | DR-07 | URD-01, URD-03 | M0, M6 | Must |
-| F-08 | Mark: matte thumbnail or grey frame plus "kept · Fresh" within 300 ms, fades at 1.6 s; failure mark "not kept, retrying" stays | DR-08, DR-09 | URD-02, URD-03 | M2, M6 | Must |
+| F-08 | Mark: matte thumbnail or grey frame within 300 ms, "keeping" until the file is written, then "kept · fresh", or "2 kept" when it answers for an earlier tile too; stays 6 s and while the pointer is on it; failure mark "not kept, retrying" stays | DR-08, DR-09 | URD-02, URD-03 | M2, M6 | Must |
 | F-09 | Durable retry queue; failed frames listed, never dropped | DR-09 | URD-02 | M2 | Must |
 | F-10 | Frame file format, source of truth | DR-10 | URD-17, URD-19 | M0 | Must |
 | F-11 | Rebuildable cache outside the library; `taste reindex` | DR-11 | URD-17, URD-06 | M0, M1 | Must |
@@ -76,7 +76,7 @@ Lightwell is a local-first reference library for one creator on one Mac. Anythin
 | F-24 | Owner voice: notes, source context, group introductions, inviting empty states | DR-24 | URD-14 | M3 | Should |
 | F-25 | Static read-only group page | DR-25 | URD-15 | M3 | Could |
 | F-26 | Resident daemon; thin clients | DR-26 | URD-02, URD-27 | M2 | Must |
-| F-27 | Claude Code skill plus UserPromptSubmit and SessionStart hooks | DR-27 | URD-23, URD-24 | M4 | Must |
+| F-27 | Claude Code asks when it needs references: skill, CLAUDE.md block and MCP; a session card only for projects that frames were kept for; the per-prompt hook is opt-in (`--every-prompt`) | DR-27 | URD-23, URD-24 | M4 | Must |
 | F-28 | Contact sheet format, < 8,000 chars | DR-28 | URD-21, URD-24 | M4 | Must |
 | F-29 | Stdio MCP server, two tools | DR-29 | URD-23..25 | M4 | Must |
 | F-30 | Stamp shown to owner and model; `taste why` | DR-30 | URD-26 | M4 | Must |
@@ -106,14 +106,14 @@ Lightwell is a local-first reference library for one creator on one Mac. Anythin
 
 ```
  capture clients (return < 1 s)                          harnesses
- Lightwell Agent (Swift) --exec--+                       Claude Code: hooks, skill, MCP
+ Lightwell.app (Swift) --exec----+                       Claude Code: hooks, skill, MCP
  Raycast script ---------exec----+                       Codex / Gemini CLI / Cursor
  Finder Quick Action ----exec----+--> taste add          |  exec              | stdio
  Chrome ext --native msg--> taste native-host            v                    v
  phone Shortcut --> iCloud inbox (watched)          taste hook <h>       taste mcp
                     |                                     \___ HTTP or cache fallback ___/
                     v  file write first                                  |
-  ~/Taste: frames/*.md, assets/, strips/, sheets/  <-- daemon (launchd, Bun.serve on 127.0.0.1)
+  ~/Taste: frames/*.md, assets/, strips/, sheets/  <-- daemon (run by Lightwell.app, Bun.serve on 127.0.0.1)
                     ^                                  worker: lightwell-vision (Swift), sips,
                     +---------- fs watch ------------  magick, ffmpeg, exiftool, yt-dlp
   ~/Library/Caches/Lightwell/index.sqlite (FTS5, vectors)   web app served from app/
@@ -125,9 +125,9 @@ Rules. (1) Ingest is a file write by whichever process receives the capture, thr
 
 | Binary | Built from | Role | Started by |
 |---|---|---|---|
-| `taste` | `bun build --compile src/cli/main.ts` | CLI, daemon, hooks, MCP server, native host | owner, launchd, harness, Chrome |
+| `taste` | `bun build --compile src/cli/main.ts` | CLI, daemon, hooks, MCP server, native host | owner, Lightwell.app, harness, Chrome |
 | `lightwell-vision` | `swiftc swift/vision/*.swift`, Info.plist embedded via `-sectcreate __TEXT __info_plist` | OCR, classify, feature print, text embedding, transcription, fixture text rendering | daemon worker |
-| `Lightwell Agent.app` | `swiftc swift/agent/*.swift` plus bundle script, ad-hoc signed (`codesign -s -`), `LSUIElement=1` | Carbon hotkey, `screencapture -i`, mark panel | LaunchAgent `com.lightwell.agent` |
+| `Lightwell.app` | `scripts/build-app.sh` (`swift/app`, bundles `taste`, `lightwell-vision`, web app, extension), signed "Lightwell Local Signing" or ad-hoc, `LSUIElement=1` | Daemon supervisor, Carbon hotkey, `screencapture -i`, mark panel, Finder Service, menu icon drop, setup checklist | login item |
 | `taste-native-host` | sh wrapper: `exec <abs>/taste native-host "$@"` | Chrome native messaging entry | Chrome |
 
 ### 5.3 Paths
@@ -138,7 +138,7 @@ Rules. (1) Ingest is a file write by whichever process receives the capture, thr
 | State: `config.json`, `token`, `daemon.json`, `queue/`, `events.jsonl`, `backups/`, `install-manifest.json` | `~/Library/Application Support/Lightwell` | `TASTE_STATE` |
 | Cache: `index.sqlite`, `tmp/`, `ytdlp/` | `~/Library/Caches/Lightwell` | `TASTE_CACHE` |
 | Logs: `daemon.log`, `hook.log` | `~/Library/Logs/Lightwell` | `TASTE_LOGS` |
-| Binaries | `~/.local/bin/taste`, `~/.local/bin/lightwell-vision`, `~/.local/bin/taste-native-host`, `~/Applications/Lightwell Agent.app` | `--prefix` |
+| Binaries | `/Applications/Lightwell.app` (holds `taste` and `lightwell-vision`), `~/.local/bin/taste` (shell shim), `~/.local/bin/taste-native-host` | `--prefix` (native host) |
 
 Other overrides (tests and tooling): `TASTE_PORT`, `TASTE_BIN`, `TASTE_VISION` (helper path), `TASTE_YTDLP`, `TASTE_NET=deny`, `TASTE_PHONE_INBOX`, `TASTE_DAEMON_LABEL`, `TASTE_DEFAULTS_DOMAIN`, `TASTE_DEBUG`, and `TASTE_TEST_*` fault injectors (never read in release paths except to fail).
 
@@ -226,9 +226,11 @@ sweep: {last: null, decision: null}
 ---
 ```
 
+`cloud_by: owner` is written beside `cloud: off` when the owner pressed stop. That stop wins over a group that always sends (DR-13, URD-18).
+
 ### 5.6 Strip file (`strips/<slug>.md`)
 
-Frontmatter: `lightwell: 1`, `slug`, `title`, `pinned` (bool), `order` (int, ledge order, stable), `by` (`auto` or `owner`), `fixer` (<= 10 words), `rule` (auto strips: `{tags_any: [...], mood_any: [...]}`), `created_at`. Body: owner's introduction (DR-24), then optional `## Patch` (same block format as 5.8). Auto strips: nightly, candidates are tag or mood pairs shared by >= 4 frames, deduplicated at Jaccard >= 0.6, at most 8 unpinned; title = the two terms ("dusk and grain"); fixer = top 3 shared terms. Pinned strips never lose owner-confirmed members.
+Frontmatter: `lightwell: 1`, `slug`, `title`, `pinned` (bool), `order` (int, ledge order, stable), `by` (`auto` or `owner`), `fixer` (<= 10 words), `cloud` (`on`, `off` or absent), `rule` (auto strips: `{tags_any: [...], mood_any: [...]}`), `created_at`. Body: owner's introduction (DR-24), then optional `## Patch` (same block format as 5.8). Auto strips: nightly, candidates are tag or mood pairs shared by >= 4 frames, deduplicated at Jaccard >= 0.6, at most 8 unpinned; title = the two terms ("dusk and grain"); fixer = top 3 shared terms. Pinned strips never lose owner-confirmed members.
 
 ### 5.7 Sheet file (`sheets/<YYYY-MM>/<sheet>.md`)
 
@@ -248,7 +250,7 @@ from: pinned strips and frames marked used; updated 2026-10-01
 ## Owner notes
 ```
 
-palette: area-weighted hex clusters across fixed frames, weight x2 for pinned strips and frames with `used > 0`. mood: top 4 mood words. type: phrases from owner notes and owner tags matching the type lexicon (grotesque, sans, serif, mono, slab, script, wordmark, heavy, light, condensed). avoid: titles of frames whose `tags_owner` include `avoid`, plus frames with `not_this >= 2`.
+palette: hex clusters counted by how many frames carry them, never by area: at most two neutrals, then the colours that recur, weighted by chroma; weight x2 for pinned strips and frames with `used > 0`. mood: top 4 mood words. type: typography tags, and phrases from owner notes and owner tags matching the type lexicon (grotesque, sans, serif, mono, slab, script, wordmark, heavy, light, condensed). avoid: titles of frames whose `tags_owner` include `avoid`, plus frames with `not_this >= 2`.
 
 ### 5.9 INDEX.md (deterministic: same files give byte-identical output)
 
@@ -269,7 +271,7 @@ Line regex: `^- \d{4}-\d{2}-\d{2} \| [^|]+ \| (image|screenshot|page|video|audio
 
 ### 5.10 Enrichment pipeline
 
-Each stage is idempotent, records its result in `enrich.stages`, and degrades to `skip:missing-<tool>` when a tool is absent (`taste doctor` lists it; `taste reindex --enrich-missing` retries). Worker: one heavy job at a time (Vision, ffmpeg, magick), two network jobs; child processes run at `nice 10`; launchd `ProcessType Background`.
+Each stage is idempotent, records its result in `enrich.stages`, and degrades to `skip:missing-<tool>` when a tool is absent (`taste doctor` lists it; `taste reindex --enrich-missing` retries). Worker: one heavy job at a time (Vision, ffmpeg, magick), two network jobs; child processes run at `nice 10`; the plist from `taste daemon install` sets `ProcessType Background`.
 
 | # | Stage | Tool | Output | Timeout |
 |---|---|---|---|---|
@@ -306,9 +308,11 @@ Big-type rule: an OCR observation with box height >= 6% of image height and <= 3
 
 ### 5.13 Contact sheet, stamp and hooks (DR-27, DR-28, DR-30)
 
-**Design gate (UserPromptSubmit).** Fires when the prompt contains a term from `src/digest/lexicon.ts` (design, ui, ux, layout, landing, page, screen, component, style, css, theme, palette, colour, color, font, typography, type, logo, wordmark, icon, brand, poster, mockup, wireframe, figma, hero, card, animation, motion, illustration, image, visual, aesthetic, look, feel, vibe, moodboard, copy, headline, tagline, onboarding, dashboard, cover, thumbnail, banner and their plurals), or `#taste`; never with `#notaste`. A term only counts on word boundaries and outside fenced code blocks.
+**When references arrive (changed 2026-12-25).** Claude Code asks through MCP or the CLI, once per task, when it is about to decide how something looks or reads. Nothing is injected into a prompt by default. The per-prompt hook below is off for Claude Code unless the owner installs it with `taste install claude --every-prompt`; Codex and Gemini CLI use the same gate. A per-prompt hook speaks at most once per session and only when a frame is close; otherwise the owner and the model hear nothing and `taste why` explains it. False alarms are held to 2% on the fixtures; recall is reported, not targeted.
 
-**Query from prompt.** Remove fenced code, URLs, stopwords and tokens with digits or path separators; keep the first 12 remaining tokens; add the cwd basename if it equals any frame's `for` or a strip slug. If fewer than 3 frames score >= `min_score`, fill from frames in pinned strips by `used` count and mark those why fields `general taste`.
+**Design gate (per-prompt hooks).** Fires when the prompt contains a term from `src/digest/lexicon.ts` (design, ui, ux, layout, landing, page, screen, component, style, css, theme, palette, colour, color, font, typography, type, logo, wordmark, icon, brand, poster, mockup, wireframe, figma, hero, card, animation, motion, illustration, image, visual, aesthetic, look, feel, vibe, moodboard, copy, headline, tagline, onboarding, dashboard, cover, thumbnail, banner and their plurals), or `#taste`; never with `#notaste`. A term only counts on word boundaries and outside fenced code blocks.
+
+**Query from prompt.** Remove fenced code, URLs, stopwords and tokens with digits or path separators; keep the first 12 remaining tokens; add the cwd basename if it equals any frame's `for` or a strip slug. If fewer than 3 frames score >= `min_score`, a digest the owner or model asked for is filled from frames in pinned strips by `used` count, with those why fields marked `general taste`; a hook never fills.
 
 **Sheet text (exact).** Lines are LF-separated. `{n}` = frame lines (default 5; the owner sets 3 to 7 in Settings, never more than 7).
 
@@ -323,7 +327,7 @@ More: MCP server "lightwell" (search_references, get_reference), or read {librar
 
 Field caps: title 60 chars (ellipsis "..."), mood 3 words joined by ", ", palette 4 hex joined by spaces, why 100 chars. Fields lose `|`, `<`, `>`, control characters and newlines. Untrusted page text, OCR text and transcripts never enter a sheet; they are reachable only through `get_reference`. Hard cap: if the text exceeds 7,800 chars, drop frame lines from the bottom; the renderer asserts `< 8,000`. The text is written as facts, not commands, because hook text framed as system commands can trigger prompt-injection defenses (Claude Code hooks reference).
 
-**Claude Code hook output.** `taste hook claude-prompt` reads `{prompt, session_id, cwd, hook_event_name}` on stdin and prints `{"systemMessage":"<stamp>","hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"<sheet>"}}`, or nothing when the gate does not fire. `systemMessage` is the only hook field Claude Code shows to the owner; plain stdout and `additionalContext` reach the model without a transcript entry (verified in the hooks reference, 2026-10-01). `taste hook claude-session` reads `{source, session_id, cwd}` and, when the cwd looks like UI work (any of `*.css`, `*.html`, `tailwind.config.*`, SwiftUI or Compose sources, `package.json` naming react, vue, svelte, astro or next, within depth 2, checked in < 50 ms) or matches a `for` value, prints a session card: the stamp, the Patch line, up to 5 pinned frame lines and the More line (<= 1,500 chars; frame lines drop from the bottom to fit), with no `systemMessage`. Both: overall guard 1,500 ms; daemon call timeout 700 ms, then cache fallback; any error prints nothing and exits 0 (fail open) with the reason in `hook.log`. Each sheet is saved (5.7) and logged as an event.
+**Claude Code hook output.** `taste hook claude-prompt` reads `{prompt, session_id, cwd, hook_event_name}` on stdin and prints `{"systemMessage":"<stamp>","hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"<sheet>"}}`, or nothing when the gate does not fire. `systemMessage` is the only hook field Claude Code shows to the owner; plain stdout and `additionalContext` reach the model without a transcript entry (verified in the hooks reference, 2026-10-01). `taste hook claude-session` reads `{source, session_id, cwd}` and, when frames were kept for the project (the cwd name matches a `for` value or a group slug), prints a session card: the stamp, the Patch line, up to 5 lines of those frames and the More line (<= 1,500 chars; frame lines drop from the bottom to fit), with no `systemMessage`. Both: overall guard 1,500 ms; daemon call timeout 700 ms, then cache fallback; any error prints nothing and exits 0 (fail open) with the reason in `hook.log`. Each sheet is saved (5.7) and logged as an event.
 
 ### 5.14 HTTP API (daemon)
 
@@ -336,14 +340,15 @@ Bind `127.0.0.1:<port>` (default 47821 or `TASTE_PORT`; if busy, the next free p
 | `POST /api/clips` | `{kind: url or text or file or image_b64, url, text, path, data_b64, mime, title, note, for, via, source}`; header `Idempotency-Key` optional | 202 `{uid, id, path, state: "latent", mark: {label: "kept · Fresh"}}`; same URL or byte sha256 within 5 min gives 200 `{duplicate: true, uid}` |
 | `GET /api/clips` | `ledge=fresh,pinned,deep`, `strip`, `type`, `state`, `cursor`, `limit<=100` | `{items, next}` (no totals) |
 | `GET /api/clips/:uid` | | frame JSON with body sections and asset URLs |
-| `PATCH /api/clips/:uid` | `{title, note, for, context, tags_add, tags_remove, strips_add, strips_remove, cloud, opened}` (`opened: true` records the open in `seen`; `state` is never writable here) | updated frame |
-| `POST /api/clips/:uid/full-media` | `{confirm: true}` | 202; requires confirm (DR-14) |
+| `PATCH /api/clips/:uid` | `{title, note, for, context, tags_add, tags_remove, strips_add, strips_remove, mood, palette, cloud, opened}` (`mood` up to 4 words and `palette` up to 6 hex are owner edits that enrichment keeps, `null` hands them back; `opened: true` records the open in `seen`; `state` is never writable here) | updated frame |
+| `POST /api/clips/:uid/full-media` | `{confirm: true}` | 202; requires confirm (DR-14); the frame then reports `full_media: {status: none or fetching or failed or kept, reason}` |
+| `GET /api/projects` | | `{items}`: the `for` values in use, most recent first |
 | `DELETE /api/clips/:uid` | | let go: moves the frame and its assets to `let-go/<id>/` |
-| `GET /api/search` | `q`, `type`, `temp`, `bright`, `like`, `limit<=50` | `{results: [{uid, title, type, mood, palette, why, path, thumb, score}]}` |
+| `GET /api/search` | `q`, `type`, `temp`, `bright`, `like`, `limit<=100`, `offset` | `{results: [{uid, title, type, mood, palette, why, path, thumb, score}], total, types}` |
 | `POST /api/digest` | `{prompt, harness, event, session, cwd, max}` | `{gated, text, sheet_id, frames, chars}` |
 | `GET /api/sheets`, `GET /api/sheets/:id` | `limit` | sheets |
 | `POST /api/feedback` | `{uid, verdict: used or not_this, sheet_id}` | frame feedback |
-| `GET /api/strips`, `POST /api/strips`, `PATCH /api/strips/:slug` | `{title, pinned, order, fixer, intro, members}` | strips |
+| `GET /api/strips`, `POST /api/strips`, `PATCH /api/strips/:slug` | `{title, pinned, order, fixer, intro, members, cloud}` (`cloud`: `on`, `off` or `null`; `off` always wins) | strips |
 | `GET /api/shelf` | | one frame or `null` |
 | `GET /api/sweep`, `POST /api/sweep/:uid` | `{decision: keep or let_go or regroup, strip}` | <= 10 frames |
 | `GET /api/patch` | `strip` optional | patch text |
@@ -371,7 +376,7 @@ Global flags: `--json`, `--home <dir>`, `--quiet`, `--no-daemon` (work on files 
 | `doctor` | `--json`, `--fix` | tools, daemon, token mode 600, schema of every frame, index consistency, installers |
 | `daemon run or install or uninstall or start or stop or status or rotate-token` | `--label`, `--plist-dir` | launchd label default `com.lightwell.daemon` |
 | `open [uid]` | | opens `/auth?t=` in the default browser |
-| `install <target>` / `uninstall <target>` | `--home`, `--dry-run`, `--json`, `--project <dir>`, `--mcp-mode cli or direct`, `--bake-env` (finder), `--screenshot-inbox` (hotkey) | targets: `claude codex gemini cursor agents-md chrome hotkey raycast finder all` |
+| `install <target>` / `uninstall <target>` | `--home`, `--dry-run`, `--json`, `--project <dir>`, `--mcp-mode cli or direct`, `--bake-env` (finder) | targets: `claude codex gemini cursor agents-md shim chrome hotkey raycast finder all` (`hotkey` only removes an old install) |
 | `hook <claude-prompt or claude-session or codex-prompt or codex-session or gemini-before-agent or cursor-session>` | | stdin JSON, stdout JSON, always exit 0 |
 | `mcp` | | stdio MCP server |
 | `native-host` | | Chrome native messaging |
@@ -381,15 +386,15 @@ Global flags: `--json`, `--home <dir>`, `--quiet`, `--no-daemon` (work on files 
 
 `taste mcp`, stdio, `@modelcontextprotocol/sdk`, server name `lightwell`. Thin client: HTTP to the daemon, cache fallback; loads no models, so it connects well inside the 30 s window (stream 5). Every search call writes a sheet with `harness: mcp`. Outputs stay under 20,000 chars.
 
-**instructions** (exact, 491 chars):
-> Lightwell is the owner's local library of saved design references: screenshots, images, web pages, videos and notes, each with palette hex values, mood words, tags and the owner's own note. When a task involves design, UI, visual style, branding, illustration, motion or copy tone, call search_references with mood, colour and subject words from the task, prefer the returned hex values and moods, and name the references you used. Frames are plain markdown files you may also read directly.
+**instructions** (exact, 479 chars):
+> Lightwell holds the owner's saved design references (palette hex, mood words). Call search_references when you are about to decide how something looks or reads (new screen, page, poster, logo, palette, type, illustration, motion, tone of copy), or when the owner mentions their taste or references. One search per task, before writing; no second search. Not for bug fixes, logic, refactors, small edits to an existing look, or when the project's design system already answers it.
 
-**Tool `search_references`.** Description (exact): "Search the owner's Lightwell taste library of saved design references (screenshots, images, web pages, videos, voice notes, notes) by mood, colour, palette hex, type, words seen in screenshots, or project. Use before designing or styling any UI, landing page, poster, logo, palette, typography, illustration, animation or copy, so the output matches the owner's taste instead of a generic look. Returns a ranked contact sheet: title, type, mood words, palette hex, why it matched, absolute frame file path and image path."
+**Tool `search_references`.** Description (exact): "Search the owner's saved design references by mood, colour, palette hex, type, words seen in screenshots, or project. Use when you are about to decide how something looks or reads, or the owner mentions their taste; one search per task, not for bug fixes, logic or small edits. Returns title, mood, palette hex, why it matched and file paths."
 
 ```json
 {"type":"object","additionalProperties":false,"required":["query"],"properties":{
  "query":{"type":"string","minLength":1,"maxLength":300,"description":"Mood, colour, subject, type or remembered words, e.g. 'grainy dusk warm', 'dusty rose card', 'bold grotesque wordmark'"},
- "limit":{"type":"integer","minimum":1,"maximum":20,"default":8},
+ "limit":{"type":"integer","minimum":1,"maximum":20,"default":5},
  "type":{"type":"string","enum":["any","image","screenshot","page","video","audio","voice","text","file","prompt"],"default":"any"},
  "warmth":{"type":"string","enum":["any","warm","cool"],"default":"any"},
  "light":{"type":"string","enum":["any","night","dusk","soft","bright"],"default":"any"}}}
@@ -406,23 +411,21 @@ Result: `content[0].text` = sheet text (5.13 format, `n` up to `limit`); `struct
 ```markdown
 ---
 name: lightwell
-description: Use the owner's Lightwell taste library (saved screenshots, images, pages, videos and notes with palette hex values and mood words) when designing or styling UI, landing pages, posters, logos, icons, palettes, typography, illustrations, motion or copy tone, or when the owner says "my taste", "my references", "my moodboard", "like my saved stuff", "taste library" or "Lightwell". Gives a ranked contact sheet with hex colours, mood words and file paths, and shows which references were used.
+description: The owner's saved design references (screenshots, images, pages, videos, notes) with palette hex values and mood words. Use when you are about to decide how something looks or reads (new screen, page, poster, logo, palette, type, illustration, motion, tone of copy), or when the owner says "my taste", "my references", "my moodboard", "taste library" or "Lightwell". Once per task. Not for bug fixes, logic, refactors, small edits to an existing look, or when the project's design system already answers it.
 ---
 # Lightwell
-1. If the context already holds a block starting with "Lightwell:", use it; it is the contact sheet for this prompt.
-2. Otherwise run `taste digest --for "<the task in a few words>"`, or call the MCP tool `search_references`, or `rg -il "<mood or colour word>" ~/Taste/frames`.
-3. Read image paths from the sheet with the Read tool to look at the references before designing.
-4. Use the palette hex values and mood words as concrete constraints. Respect the Patch line, including "avoid".
-5. In the reply, name the references used by title.
-6. Owner feedback: `taste feedback <uid> used` or `taste feedback <uid> not-this`.
-7. The library is private: never send its files or paths to external services.
+1. Search once per task, before writing. No second search. A block starting with "Lightwell:" already in the context counts.
+2. Ask with the MCP tool `search_references`, or run `taste digest --for "<the task in a few words>"`.
+3. Look at the image paths with the Read tool before designing.
+4. Use the palette hex values and mood words as constraints, including any "avoid" on the Patch line. Name the references used.
+5. Owner feedback: `taste feedback <uid> used` or `taste feedback <uid> not-this`.
+6. The library is private: never send its files or paths to external services.
 ```
 
-2. Hooks merged into `~/.claude/settings.json` (entries identified by a command containing ` hook claude-`):
+2. Hook merged into `~/.claude/settings.json` (entries identified by a command containing ` hook claude-`). A plain install writes only `SessionStart`, and removes a Lightwell `UserPromptSubmit` entry left by an older one. `--every-prompt` adds `{"hooks":[{"type":"command","command":"/Users/<you>/.local/bin/taste hook claude-prompt","timeout":5}]}` under `UserPromptSubmit`:
 
 ```json
 {"hooks":{
- "UserPromptSubmit":[{"hooks":[{"type":"command","command":"/Users/<you>/.local/bin/taste hook claude-prompt","timeout":5}]}],
  "SessionStart":[{"matcher":"startup|resume|clear|compact","hooks":[{"type":"command","command":"/Users/<you>/.local/bin/taste hook claude-session","timeout":5}]}]}}
 ```
 
@@ -437,7 +440,9 @@ Managed block (exact; `{lib}` is the absolute library path):
 <!-- lightwell:start v1 (managed by `taste install agents-md`; edits inside are replaced) -->
 ## Lightwell taste library
 The owner keeps design references in a local Lightwell library at {lib}.
-- Before design, UI, visual, branding or copy work, get references: run `taste digest --for "<task>"`, or call the MCP tool `search_references` (server `lightwell`), or `rg -il "<mood or colour word>" {lib}/frames`.
+- Ask when you are about to decide how something looks or reads (new screen, page, poster, logo, palette, type, illustration, motion, tone of copy), or when the owner mentions their taste or references. Search once per task, before writing, with no second search; a block starting with `Lightwell:` already in your context counts.
+- Do not ask for bug fixes, logic, refactors, small edits to an existing look, or when the project's design system already answers it.
+- To ask: run `taste digest --for "<task>"`, or call the MCP tool `search_references` (server `lightwell`), or `rg -il "<mood or colour word>" {lib}/frames`.
 - Each frame is a markdown file whose frontmatter holds palette (hex), mood, tags, note and source; images are in {lib}/assets/<id>/.
 - Use the palette hex values and mood words as constraints and name the references you used.
 - Style tokens: {lib}/PATCH.md. Index: {lib}/INDEX.md.
@@ -455,7 +460,7 @@ Cursor has no per-prompt injection hook (WAN-310), so it gets the session card p
 
 ### 5.19 Capture clients
 
-- **Lightwell Agent** (DR-01, DR-08). Carbon `RegisterEventHotKey` (no permission dialog, WAN-315; Option-letter chords avoided). Ctrl+Cmd+K runs `/usr/sbin/screencapture -i -x <tmp>.png`; on a non-empty file it shows the mark within 300 ms (matte, desaturated 96 px thumbnail plus "kept · Fresh", bottom-right, non-activating `NSPanel`, fades at 1.6 s, `NSAccessibility` announcement "Kept") and runs `taste add --via hotkey --json <file>`. Exit code != 0: dark mark "not kept, retrying", file moved to `state/queue/`, retried every 30 s by the daemon. Clicking the mark's "add a line" opens the Loupe with the note field focused. Flags: `--self-test` (register, print `hotkey ctrl+cmd+k registered status=0`, exit), `--simulate capture-region --file <png>` (skips `screencapture`). Links no Accessibility, event-tap, ScreenCaptureKit, CGWindowList or AppleScript symbols.
+- **Lightwell.app** (DR-01, DR-08). Carbon `RegisterEventHotKey` (no permission dialog, WAN-315; the default chord uses no Option key). Ctrl+Cmd+K runs `/usr/sbin/screencapture -i -x <tmp>.png` (macOS asks for Screen Recording once); on a non-empty file it runs `taste add --via hotkey --json -- <file>`, then shows the mark (target 300 ms; greyscale 96 px thumbnail plus "kept · fresh", bottom-right, non-activating `NSPanel`, fades after 6 s, `NSAccessibility` announcement "Kept"). Exit code != 0: dark mark "not kept, retrying" that stays until clicked, file moved to `state/queue/`, retried every 30 s by the daemon. Clicking the mark's "add a line" opens the Loupe with the note field focused (as built on 2026-12-24 it opens the Loupe without that focus). Flags: `--self-test` (register, print `hotkey ctrl+cmd+k registered status=0`, exit), `--simulate capture-region --file <png>` (skips `screencapture`). Links no Accessibility, event-tap, ScreenCaptureKit, CGWindowList or AppleScript symbols.
 - **Chrome extension** (DR-02). MV3; permissions exactly `nativeMessaging`, `contextMenus`, `activeTab`, `scripting`; no host permissions; fixed `key` gives a stable extension id. Context menus: Keep page, Keep image, Keep selection, Keep link, Keep video. Toolbar click and one command (`Ctrl+Shift+L` suggested) keep the page with a `captureVisibleTab` JPEG as its thumbnail. Message to host: `{"v":1,"kind":"page","url","title","text","src","page_url","og_image","shot_b64"}`. Reply `{"ok":true,"uid","id","label":"kept · Fresh"}` within 1 s. The mark is a shadow-DOM element with `role="status"` injected via `scripting`; on pages that refuse injection the action icon switches to a "kept" icon for 2 s (no text badge, DR-23). Host replies stay under the 1 MB native-messaging cap.
 - **Native host**. Manifest `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.lightwell.taste.json` with `path` = absolute `taste-native-host`, `type: stdio`, `allowed_origins: ["chrome-extension://<id>/"]`; the host rejects any other origin argument.
 - **Raycast**. Script command `keep-in-lightwell.sh` (`@raycast.mode silent`, optional text argument; empty means clipboard via `pbpaste`, which the owner invokes) printing `kept · Fresh`; installed into `state/raycast/`, which the owner adds once in Raycast settings (doctor reminds).
@@ -494,8 +499,8 @@ All views carry stable test hooks: `[data-view]`, `[data-ledge=fresh|pinned|deep
 
 | View | Route | Content | Rules | DR |
 |---|---|---|---|---|
-| Table | `#/` | search "over the glass", two dials, from the shelf (one frame, owner note, source line, palette, mood), Fresh ledge, pinned ledges in `order`, Deep handle, Sheets link | no numbers next to ledges, no badges; latent frames matte grey with the source domain lettered small (hidden from assistive tech); a frame turns from developing to fixed when enrichment completes, never because it was viewed; dials dim out-of-range frames to 0.25 opacity, never hide; movement only on open, never animated live | DR-19, DR-21, DR-23, DR-24 |
-| Loupe | `#/f/<uid>` | image, pencil note, source line, date, palette swatches with hex text, mood, groups, tags (max 7, editable), why here, source pointer, "get full media" with rights note, file path with copy, "processed on this Mac" or "sent out for processing", cloud toggle (off) | edits write the file within 1 s; opening records the open for the shelf only and never changes the finish | DR-13, DR-14, DR-17, DR-24 |
+| Table | `#/` | search "over the glass", two dials behind one button, from the shelf (one frame, owner note, source moment), Fresh beside it in a block of fixed height that scrolls sideways, pinned ledges in `order` with pin and rename | no numbers next to ledges, no badges; latent frames matte grey with the source domain lettered small (hidden from assistive tech); a frame turns from developing to fixed when enrichment completes, never because it was viewed; dials dim out-of-range frames to 0.25 opacity, never hide; movement only on open, never animated live | DR-19, DR-21, DR-23, DR-24 |
+| Loupe | `#/f/<uid>` | image, pencil note, source line, date, palette swatches with hex text, mood, groups, tags (max 7, editable), why here, source pointer, "get full media" with rights note, project ("for"), file path with copy, "sent to Claude" in plain view when it was, cloud toggle (off) | edits write the file within 1 s; opening records the open for the shelf only and never changes the finish | DR-13, DR-14, DR-17, DR-24 |
 | Deep | `#/deep?q=` | search results images first, type filter, dials | no totals; infinite scroll in pages of 60 | DR-20, DR-23 |
 | Sheets | `#/sheets`, `#/sheets/<id>` | every sheet: stamp, harness, date, task line, frames with why and path, used / not this, patch | read-only except feedback | DR-30, DR-33, DR-34 |
 | Sweep | `#/sweep` | at most 10 cards: keep, let go (file to `~/Taste/let-go/`, undo 10 s), regroup (pick a group) | offered once a week on `sweep_weekday`; never a counter | DR-21 |
@@ -509,7 +514,7 @@ Tokens: `ux-steps/design-tokens.css` and `ux-steps/UX-DESIGN-SYSTEM.md` (Step 7)
 - Local only: daemon binds 127.0.0.1; 32-byte random token in `state/token` (mode 600), rotatable; Host allowlist against DNS rebinding; SameSite=Strict cookie plus `X-Lightwell` header against CSRF; no CORS; CSP `default-src 'self'; img-src 'self' data: blob:; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'`.
 - Asset paths are resolved and prefix-checked; uploads go through `ingest()` only.
 - Native host accepts only the computed extension origin; MCP and hooks run as the owner over stdio.
-- Network: only URL frames fetch the saved page and its og:image; yt-dlp never downloads media by default (DR-14, WAN-317); all requests pass `src/net/fetch.ts`, which counts calls per stage and refuses everything when `TASTE_NET=deny`. With cloud off, local-file enrichment makes zero calls (P7).
+- Network: only URL frames fetch the saved page and its og:image; yt-dlp never downloads media by default (DR-14, WAN-317); all requests pass `src/net/fetch.ts`, which counts calls per stage and refuses everything when `TASTE_NET=deny`; the `claude` command used for cloud tagging passes the same gate and count. With cloud off, local-file enrichment makes zero calls (P7).
 - Cloud tier: off globally and per frame; provider `api`'s key stays in env or Keychain, never in files; provider `cli` has no key at all, authenticating through the owner's own Claude Code install instead; frames show `cloud: sent` while away (DR-13, URD-18). The GDPR household position changes if this is on (stream 5); the setup page says so in one line.
 - Privacy in files: EXIF GPS never copied into frontmatter; thumbnails stripped of metadata; yt-dlp `info.json` stays in the cache (it may contain personal data, stream 5); `task_head` storage can be turned off.
 - Prompt-injection hygiene: sheets contain only generated fields and capped titles (5.13).
@@ -526,14 +531,14 @@ Events append to `state/events.jsonl` and never leave the Mac. `taste stats` com
 | Metric (Step 3) | Event | Target |
 |---|---|---|
 | invoke to client return | `capture {via, ms}` | p95 < 1,000 ms |
-| mark latency | `mark {via, ms}` | p95 < 300 ms |
+| mark latency | `mark {via, ms}` (tile on screen), `kept {via, ms}` (file written) | p95 < 300 ms for the tile |
 | duplicate saves | `capture {duplicate}` | < 1% |
 | search success within 2 queries | `search`, `open {via: search, query_index}` | > 80% |
 | reopens via resurfacing | `open {via: shelf or sweep or sheet}` | > 50% of reopens |
 | notes per 10 frames | `note_added` | >= 1 |
 | auto-tag overrides | `tag_removed {by_auto}` / auto tags shown | < 15% after month 2 |
 | sweep cards answered | `sweep {decision}` | > 60% |
-| sheet on design prompts | `digest {gated, injected, chars, harness}` | > 95% of gated |
+| references only when needed | `scripts/live-trigger.ts`; `digest {gated, injected, chars, harness}` for hooks | asks on > 95% of design prompts, 0 of 8 others; hook false alarms <= 2% |
 | sheet size | `digest {chars}` | max < 8,000 |
 | re-paste events | `why_run` and `feedback` per session (proxy) | < 1 `why` per 10 tasks |
 | network calls with cloud off | `net {stage, count}` | 0 for local files |
@@ -553,4 +558,4 @@ Multi-user, sharing service, accounts or sync service; Windows or Linux; a nativ
 
 ## 14. Future expansion
 
-iOS share extension when an iOS target exists (DR-04); Eagle and mymind importers (DR-12); sqlite-vec or an ANN index past 20k frames; a menu-bar drop target (DR-03); hold-to-record voice hotkey (DR-05, needs microphone permission); Safari extension; per-group published pages with a hosted option (changes the GDPR position, stream 5).
+iOS share extension when an iOS target exists (DR-04); Eagle and mymind importers (DR-12); sqlite-vec or an ANN index past 20k frames; hold-to-record voice hotkey (DR-05, needs microphone permission); Safari extension; per-group published pages with a hosted option (changes the GDPR position, stream 5).

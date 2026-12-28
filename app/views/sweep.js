@@ -2,15 +2,15 @@ import { get, patch, post } from "../api.js";
 import { probe } from "../aspect.js";
 import { backControl } from "../components/back.js";
 import { frameItem } from "../components/frame.js";
-import { announce, clear, h, say } from "../dom.js";
-import { letGoLine, shortDate } from "../fmt.js";
+import { announce, clear, h, iconButton, say } from "../dom.js";
+import { letGoLine } from "../fmt.js";
 import { local, remember } from "../store.js";
 import { dropStripCache, strips } from "./loupe.js";
 
+// Keep is the rest state, so only the two that change something are drawn.
 const CHOICES = [
-  ["keep", "keep", "K"],
-  ["let_go", "let go", "L"],
-  ["regroup", "regroup", "R"],
+  ["let_go", "drawer", "Let go", "L"],
+  ["regroup", "regroup", "Regroup", "R"],
 ];
 
 async function proposal() {
@@ -25,28 +25,28 @@ async function proposal() {
   return { strip: cand, members: members.slice(0, 6) };
 }
 
-function card(f, choice, setChoice, groups) {
-  const name = `sw-${f.uid}`;
-  const fs = h("fieldset", { class: "card", dataset: { sweepCard: f.uid } });
-  fs.append(h("legend", { class: "vh" }, f.title));
-  fs.append(h("ul", { class: "card-frame", role: "list", "aria-label": f.title }, frameItem(f, { row: "sweep" })));
-  fs.append(h("p", { class: "meta card-meta" }, [f.title, h("br"), `kept ${shortDate(f.captured_at)}`]));
+function card(f, choice, groups) {
   const picker = h("div", { class: "regroup-picker", hidden: true, dataset: { regroupPicker: "" } }, [
-    h("label", { class: "meta", for: `rg-${f.uid}` }, "which group"),
-    h("input", { id: `rg-${f.uid}`, type: "text", class: "group-input", list: `rg-list-${f.uid}`, placeholder: "pick or name one", autocomplete: "off", spellcheck: "false", maxlength: "80" }),
+    h("input", { id: `rg-${f.uid}`, type: "text", class: "field group-input", "aria-label": `Group for ${f.title}`, list: `rg-list-${f.uid}`, placeholder: "group", autocomplete: "off", spellcheck: "false", maxlength: "80" }),
     h("datalist", { id: `rg-list-${f.uid}` }, groups.map((g) => h("option", { value: g.title }))),
   ]);
-  const radios = CHOICES.map(([value, label, key]) => {
-    const input = h("input", { type: "radio", name, value, checked: value === choice.value ? true : null, onchange: () => {
-      choice.value = value;
-      picker.hidden = value !== "regroup";
-      if (value === "regroup") picker.querySelector("input").focus();
-      setChoice(f.uid, value);
-    } });
-    return h("label", { class: "radio" }, [input, h("span", {}, label), h("span", { class: "key", "aria-hidden": "true" }, key)]);
-  });
-  fs.append(h("div", { class: "radios" }, radios), picker);
-  return fs;
+  const el = h("div", { class: "card", role: "group", "aria-label": f.title, dataset: { sweepCard: f.uid, choice: "keep" } });
+  const buttons = CHOICES.map(([value, ic, label, key]) => iconButton(ic, label, () => el.choose(choice.value === value ? "keep" : value), { "aria-pressed": "false", "aria-keyshortcuts": key, dataset: { sweep: value, tip: `${label}, ${key}` } }));
+  // What is about to go is said on the print itself (DR-09).
+  const said = h("span", { class: "gone-word", hidden: true }, "let go");
+  el.choose = (value) => {
+    choice.value = value;
+    el.dataset.choice = value;
+    said.hidden = value !== "let_go";
+    for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.sweep === value));
+    picker.hidden = value !== "regroup";
+    if (value === "regroup") picker.querySelector("input").focus();
+    announce(`${f.title}: ${value === "keep" ? "keep" : value === "let_go" ? "let go" : "regroup"}.`);
+  };
+  const li = frameItem(f, { row: "sweep" });
+  li.append(said);
+  el.append(h("ul", { class: "one card-frame", role: "list", "aria-label": f.title }, li), h("div", { class: "card-actions" }, buttons), picker);
+  return el;
 }
 
 async function apply(f, choice, groups) {
@@ -67,7 +67,7 @@ async function apply(f, choice, groups) {
 
 export async function render() {
   const root = h("div", { class: "view sweep-view", dataset: { view: "sweep" } });
-  const bar = h("div", { class: "sweep-bar" }, backControl("back to deep", "#/deep"));
+  const bar = h("div", { class: "sweep-bar" }, backControl("deep", "#/deep", "Back to Deep"));
   root.append(bar, h("h1", { class: "page-title" }, "this week's sweep"));
   const res = await get("/api/sweep").catch(() => ({ items: [] }));
   const items = res.items.slice(0, 10);
@@ -76,19 +76,19 @@ export async function render() {
     return root;
   }
   items.forEach(remember);
-  await probe(items, 250);
+  await probe(items, 700);
   const groups = await strips().catch(() => []);
   const choices = new Map(items.map((f) => [f.uid, { value: "keep" }]));
-  const done = h("button", { type: "button", class: "quiet", dataset: { act: "sweep-done" }, "aria-keyshortcuts": "Meta+Enter Control+Enter" }, "done");
+  const done = h("button", { type: "button", class: "word", dataset: { act: "sweep-done" }, "aria-keyshortcuts": "Meta+Enter Control+Enter" }, "done");
   bar.append(done);
-  root.append(h("p", { class: "note" }, "Ten or fewer, then I'm done. Anything I don't touch stays."));
-  const grid = h("div", { class: "sweep-grid" }, items.map((f) => card(f, choices.get(f.uid), () => {}, groups)));
+  root.append(h("p", { class: "note" }, "Anything I don't touch stays."));
+  const grid = h("div", { class: "sweep-grid" }, items.map((f) => card(f, choices.get(f.uid), groups)));
   root.append(grid);
 
   const prop = await proposal().catch(() => null);
   let propBox = null;
   if (prop) {
-    const name = h("input", { id: "prop-name", type: "text", class: "group-input", value: prop.strip.title, "aria-label": "Group name", maxlength: "80" });
+    const name = h("input", { id: "prop-name", type: "text", class: "field group-input", value: prop.strip.title, "aria-label": "Group name", maxlength: "80" });
     const status = h("span", { class: "meta" });
     const decide = async (v) => {
       try {
@@ -114,13 +114,12 @@ export async function render() {
       }
     };
     propBox = h("section", { class: "proposal", "aria-labelledby": "ph" }, [
-      h("h2", { class: "label", id: "ph" }, `These sit together: “${prop.strip.fixer ?? prop.strip.title}”`),
-      h("ul", { class: "row", role: "list", "aria-label": "proposed group" }, prop.members.map((f) => frameItem(f, { row: "prop" }))),
-      h("p", { class: "proposal-name" }, [h("label", { class: "meta", for: "prop-name" }, "name "), name]),
+      h("div", { class: "ledge-head" }, [h("h2", { class: "ledge-name", id: "ph" }, "these sit together"), name, prop.strip.fixer ? h("p", { class: "why", dataset: { why: "" } }, prop.strip.fixer) : null]),
+      h("ul", { class: "wall", role: "list", dataset: { rows: 1 }, "aria-label": "proposed group" }, prop.members.map((f) => frameItem(f, { row: "prop" }))),
       h("p", { class: "proposal-actions" }, [
-        h("button", { type: "button", class: "quiet", onclick: () => decide("pin") }, "pin to the table"),
-        h("button", { type: "button", class: "quiet", onclick: () => decide("leave") }, "leave in Deep"),
-        h("button", { type: "button", class: "quiet", onclick: () => decide("no") }, "don't group these"),
+        h("button", { type: "button", class: "word", onclick: () => decide("pin") }, "pin to the table"),
+        h("button", { type: "button", class: "word", onclick: () => decide("leave") }, "leave in Deep"),
+        h("button", { type: "button", class: "word", onclick: () => decide("no") }, "don't group these"),
         status,
       ]),
     ]);
@@ -132,7 +131,7 @@ export async function render() {
       const c = choices.get(f.uid);
       if (c.value === "regroup" && !document.getElementById(`rg-${f.uid}`)?.value.trim()) {
         document.getElementById(`rg-${f.uid}`)?.focus();
-        say("Pick a group for the ones to regroup, or choose keep.");
+        say("Pick a group for the ones to regroup, or leave them.");
         return;
       }
     }
@@ -160,13 +159,8 @@ export async function render() {
     const map = { k: "keep", l: "let_go", r: "regroup" }[e.key.toLowerCase()];
     const cardEl = e.target.closest?.("[data-sweep-card]");
     if (cardEl && map) {
-      const input = cardEl.querySelector(`input[value="${map}"]`);
-      if (input) {
-        e.preventDefault();
-        input.checked = true;
-        input.dispatchEvent(new Event("change", { bubbles: true }));
-        input.focus();
-      }
+      e.preventDefault();
+      cardEl.choose(map);
     }
   });
   return root;
@@ -178,11 +172,11 @@ function showEdit(root, results) {
   const regrouped = results.filter((r) => r.decision === "regroup");
   clear(root);
   root.append(
-    h("div", { class: "sweep-bar" }, backControl("back to deep", "#/deep")),
+    h("div", { class: "sweep-bar" }, backControl("deep", "#/deep", "Back to Deep")),
     h("h1", { class: "page-title", tabindex: "-1" }, "this week's edit"),
   );
-  root.append(h("ul", { class: "grid edit-grid", role: "list", "aria-label": "this week's edit", dataset: { edit: "" } }, kept.map((f) => frameItem(f, { row: "edit" }))));
-  const undo = h("button", { type: "button", class: "quiet", dataset: { act: "undo-sweep" }, onclick: async () => {
+  root.append(h("ul", { class: "wall edit-grid", role: "list", "aria-label": "this week's edit", dataset: { edit: "" } }, kept.map((f) => frameItem(f, { row: "edit" }))));
+  const undo = h("button", { type: "button", class: "word", dataset: { act: "undo-sweep" }, onclick: async () => {
     undo.disabled = true;
     for (const r of gone) await post(`/api/clips/${encodeURIComponent(r.f.uid)}/restore`).catch(() => {});
     for (const r of regrouped) await patch(`/api/clips/${encodeURIComponent(r.f.uid)}`, { strips_remove: [r.strip] }).catch(() => {});
@@ -192,8 +186,7 @@ function showEdit(root, results) {
     undo.replaceWith(h("span", { class: "meta" }, "undone"));
   } }, "undo the sweep");
   root.append(h("p", { class: "sweep-tools" }, undo));
-  root.append(h("p", { class: "note" }, gone.length ? "Let go of the rest. They wait in the let-go folder for 30 days." : "Kept them all."));
-  root.append(h("p", { class: "meta" }, "That is the sweep. Same time next week."));
+  root.append(h("p", { class: "note" }, gone.length ? "The rest are let go." : "Kept them all."));
   if (gone.length) {
     const f0 = gone[0].f;
     say(letGoLine(f0), {

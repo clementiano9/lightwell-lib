@@ -1,4 +1,6 @@
-import { h } from "../dom.js";
+import { h, icon } from "../dom.js";
+import { playable, watchClip } from "./clips.js";
+import { learned } from "./wall.js";
 import { aspectOf, setAspect } from "../aspect.js";
 import { frameName, isFresh, sourceHost } from "../fmt.js";
 import { dimmed, frames, local, remember } from "../store.js";
@@ -24,36 +26,58 @@ export function noteFinishes(list) {
   }
 }
 
-// One print: a button, because every frame opens the loupe. Latent frames are matte and carry no label.
+const pictureOf = (f, btn, lazy) => {
+  const img = h("img", { alt: "", src: f.urls.thumb, loading: lazy ? "lazy" : null, decoding: "async", draggable: "false" });
+  img.addEventListener("load", () => {
+    if (!img.naturalWidth || !setAspect(f.uid, img.naturalWidth / img.naturalHeight)) return;
+    btn.style.setProperty("--ar", aspectOf(f));
+    learned(btn);
+  });
+  return img;
+};
+
+// Words and voice have no picture, so the print shows what they are.
+const wave = (f) => {
+  let n = 7;
+  for (const c of f.uid) n = (n * 31 + c.charCodeAt(0)) >>> 0;
+  return h("span", { class: "wave", "aria-hidden": "true" }, Array.from({ length: 17 }, (_, i) => {
+    n = (Math.imul(n, 1103515245) + 12345) >>> 0;
+    return h("i", { style: { height: `${Math.round(6 + (n % 34) * Math.sin(((i + 1) / 18) * Math.PI))}px` } });
+  }));
+};
+
+function markClip(btn, f) {
+  if (f.type !== "video" || f.state === "latent" || btn.querySelector(".corner")) return;
+  if (playable(f)) {
+    btn.dataset.clip = "";
+    btn.append(h("span", { class: "corner", "aria-hidden": "true" }, icon("play")));
+    watchClip(btn);
+  } else if (f.source?.url) btn.append(h("span", { class: "corner", "aria-hidden": "true" }, icon("out")));
+}
+
+// One print: a button, because every frame opens the image page. Latent frames are matte and carry no label.
 export function frameButton(f, { row = "", extra = {} } = {}) {
   remember(f);
   const state = f.state ?? "fixed";
   const showImage = state !== "latent" && f.urls?.thumb;
-  const btn = h(
-    "button",
-    {
-      type: "button",
-      class: "frame",
-      tabindex: "-1",
-      "aria-label": frameName(f, { dimmed: dimmed(f) }),
-      dataset: { frame: f.uid, state, row, type: f.type, ...extra },
-      style: { "--ar": aspectOf(f) },
-    },
-  );
+  const btn = h("button", {
+    type: "button",
+    class: "frame",
+    tabindex: "-1",
+    "aria-label": frameName(f, { dimmed: dimmed(f) }),
+    dataset: { frame: f.uid, state, row, type: f.type, ...extra },
+    style: { "--ar": aspectOf(f) },
+  });
   if (showImage) {
-    const img = h("img", { alt: "", src: f.urls.thumb, loading: "lazy", decoding: "async", draggable: "false" });
-    img.addEventListener("load", () => {
-      if (img.naturalWidth && setAspect(f.uid, img.naturalWidth / img.naturalHeight)) btn.style.setProperty("--ar", aspectOf(f));
-    });
-    btn.append(img);
+    btn.append(pictureOf(f, btn, true));
     if (f._wasFresh && state === "fixed") {
       btn.classList.add("developing-in");
       requestAnimationFrame(() => requestAnimationFrame(() => btn.classList.remove("developing-in")));
     }
-  } else if (state === "latent") {
-    const host = sourceHost(f);
-    if (host) btn.append(h("span", { class: "dom", "aria-hidden": "true" }, host));
-  }
+  } else if (f.type === "voice" || f.type === "audio") btn.append(wave(f));
+  else if (["text", "prompt", "file"].includes(f.type) || state === "fixed") btn.append(h("span", { class: "said", "aria-hidden": "true" }, f.title));
+  else if (state === "latent" && sourceHost(f)) btn.append(h("span", { class: "dom", "aria-hidden": "true" }, sourceHost(f)));
+  markClip(btn, f);
   if (state === "failed") btn.append(failedWords());
   if (dimmed(f)) btn.classList.add("dim");
   return btn;
@@ -75,12 +99,10 @@ export function refinish(btn, f) {
   btn.setAttribute("aria-label", frameName(f, { dimmed: btn.classList.contains("dim") }));
   btn.querySelector(".dom")?.remove();
   if (state !== "latent" && f.urls?.thumb && !btn.querySelector("img")) {
-    const img = h("img", { alt: "", src: f.urls.thumb, decoding: "async", draggable: "false" });
-    img.addEventListener("load", () => {
-      if (img.naturalWidth && setAspect(f.uid, img.naturalWidth / img.naturalHeight)) btn.style.setProperty("--ar", aspectOf(f));
-    });
-    btn.prepend(img);
+    btn.querySelector(".said")?.remove();
+    btn.prepend(pictureOf(f, btn, false));
   }
+  markClip(btn, f);
   if (state === "failed") btn.append(failedWords());
 }
 
@@ -96,11 +118,9 @@ export function applyDimming(root = document) {
   }
 }
 
-
 export function initRoving(root) {
-  for (const list of root.querySelectorAll("ul.row, ul.grid, ul.lead-frame")) {
-    const btns = list.querySelectorAll("button.frame");
-    btns.forEach((b, i) => {
+  for (const list of root.querySelectorAll("ul.wall, ul.lead-frame, ul.one")) {
+    list.querySelectorAll("button.frame").forEach((b, i) => {
       b.tabIndex = i === 0 ? 0 : -1;
     });
   }

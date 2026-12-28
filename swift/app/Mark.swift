@@ -1,8 +1,9 @@
 import AppKit
 
 // The confirmation mark (DR-08): a small glass tile at the bottom right, drawn by the client, never by the daemon.
-// A non-activating panel, so it never takes focus from what the owner was doing. Kept marks fade after 1.6 s;
-// the failure mark stays until it is clicked.
+// A non-activating panel, so it never takes focus from what the owner was doing. It is drawn as "keeping" the moment
+// something is handed over, then settles in place. A kept mark
+// stays 6 s, long enough to decide on a line, and as long as the pointer is on it; the failure mark stays until it is clicked.
 
 private let paper = NSColor(srgbRed: 0xF8 / 255, green: 0xF0 / 255, blue: 0xEB / 255, alpha: 1)
 private let rule = NSColor(srgbRed: 0xDB / 255, green: 0xCD / 255, blue: 0xC4 / 255, alpha: 1)
@@ -14,33 +15,94 @@ private let darkGlass = NSColor(srgbRed: 0x2A / 255, green: 0x25 / 255, blue: 0x
 
 final class MarkPanel: NSPanel {
     private static var shown: MarkPanel?
+    private static let width: CGFloat = 288
+    private static let hold: TimeInterval = 6
+    // Keeps whose tile was replaced before it could say so; the tile on screen answers for them.
+    private static var unsaid = 0
     private var onAddLine: (() -> Void)?
-    private var failed = false
-    private var hovering = false
+    private var thumb: NSImage?
+    private var state = State.pending
+    private var said = 0
+    private var fade = 0
+    private enum State { case pending, kept, failed }
+    private var thumbView: NSImageView?
 
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    // Builds and shows the mark. Returns once the panel is on screen.
-    static func show(label: String, detail: String? = nil, thumb: NSImage?, ok: Bool, onAddLine: (() -> Void)?) {
+    // Builds and shows a finished mark. Returns once the panel is on screen.
+    static func show(label: String, detail: String? = nil, thumb: NSImage? = nil, ok: Bool, onAddLine: (() -> Void)? = nil) {
+        let p = present(thumb: thumb)
+        p.fill(label: label, detail: detail, ok: ok, onAddLine: onAddLine, pending: false)
+        p.appear()
+        p.finish(label: label, ok: ok)
+    }
+
+    static func pending(thumb: NSImage?, note: String?) -> MarkPanel {
+        let p = present(thumb: thumb)
+        p.fill(label: "keeping", detail: note, ok: true, onAddLine: nil, pending: true)
+        p.appear()
+        return p
+    }
+
+    // A failure is always shown. A success whose tile a newer keep has replaced is counted on that newer tile.
+    func settle(label: String, detail: String?, ok: Bool, count: Int = 1, onAddLine: (() -> Void)?) {
+        if MarkPanel.shown !== self {
+            if !ok { MarkPanel.show(label: label, detail: detail, thumb: thumb, ok: false); return }
+            MarkPanel.unsaid += count
+            if let p = MarkPanel.shown {
+                if p.state == .kept { p.sayKept(label: label, detail: nil, count: 0) }
+            } else {
+                MarkPanel.sayUnsaid(thumb: thumb)
+            }
+            return
+        }
+        self.onAddLine = onAddLine
+        if ok { sayKept(label: label, detail: detail, count: count); return }
+        fill(label: label, detail: detail, ok: false, onAddLine: nil, pending: false)
+        finish(label: label, ok: false)
+    }
+
+    private func sayKept(label: String, detail: String?, count: Int) {
+        let others = MarkPanel.unsaid
+        MarkPanel.unsaid = 0
+        said += count + others
+        let text = others > 0 && said > 1 ? "\(said) kept" : label
+        fill(label: text, detail: others > 0 ? nil : detail, ok: true, onAddLine: onAddLine, pending: false)
+        finish(label: text, ok: true)
+    }
+
+    private static func sayUnsaid(thumb: NSImage?) {
+        let p = present(thumb: thumb)
+        p.fill(label: "keeping", detail: nil, ok: true, onAddLine: nil, pending: true)
+        p.appear()
+        p.sayKept(label: keptLabel, detail: nil, count: 0)
+    }
+
+    func setThumb(_ image: NSImage) {
+        thumb = image
+        thumbView?.image = image
+    }
+
+    private static func present(thumb: NSImage?) -> MarkPanel {
         shown?.close()
         let p = MarkPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         shown = p
-        p.build(label: label, detail: detail, thumb: thumb, ok: ok, onAddLine: onAddLine)
+        p.thumb = thumb
+        p.isFloatingPanel = true
+        p.level = .statusBar
+        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        p.hasShadow = false
+        p.isOpaque = false
+        p.backgroundColor = .clear
+        p.hidesOnDeactivate = false
+        return p
     }
 
-    private func build(label: String, detail: String?, thumb: NSImage?, ok: Bool, onAddLine: (() -> Void)?) {
+    private func fill(label: String, detail: String?, ok: Bool, onAddLine: (() -> Void)?, pending: Bool) {
         self.onAddLine = onAddLine
-        failed = !ok
-        isFloatingPanel = true
-        level = .statusBar
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        hasShadow = false
-        isOpaque = false
-        backgroundColor = .clear
-        hidesOnDeactivate = false
-
-        let width: CGFloat = 288
+        state = pending ? .pending : ok ? .kept : .failed
+        let width = MarkPanel.width
         let tile = NSView(frame: NSRect(x: 0, y: 0, width: width, height: 52))
         tile.wantsLayer = true
         tile.layer?.cornerRadius = 4
@@ -53,12 +115,11 @@ final class MarkPanel: NSPanel {
         frameView.layer?.cornerRadius = 2
         frameView.layer?.backgroundColor = (ok ? latent : NSColor(srgbRed: 0x4A / 255, green: 0x42 / 255, blue: 0x3B / 255, alpha: 1)).cgColor
         frameView.layer?.masksToBounds = true
-        if let thumb = thumb {
-            let iv = NSImageView(frame: frameView.bounds)
-            iv.image = thumb
-            iv.imageScaling = .scaleProportionallyUpOrDown
-            frameView.addSubview(iv)
-        }
+        let iv = NSImageView(frame: frameView.bounds)
+        iv.image = thumb
+        iv.imageScaling = .scaleProportionallyUpOrDown
+        frameView.addSubview(iv)
+        thumbView = iv
         tile.addSubview(frameView)
 
         func text(_ s: String, size: CGFloat, weight: NSFont.Weight, color: NSColor, italic: Bool = false) -> NSTextField {
@@ -87,7 +148,7 @@ final class MarkPanel: NSPanel {
             b.setAccessibilityLabel("add a line")
             tile.addSubview(b)
         } else if let d = detail, !d.isEmpty {
-            let sub = text(d, size: 11, weight: .regular, color: NSColor(srgbRed: 0xB9 / 255, green: 0xAE / 255, blue: 0x9F / 255, alpha: 1))
+            let sub = text(d, size: 11, weight: .regular, color: ok ? pencil : NSColor(srgbRed: 0xB9 / 255, green: 0xAE / 255, blue: 0x9F / 255, alpha: 1))
             sub.frame = NSRect(x: 54, y: 8, width: width - 64, height: 16)
             tile.addSubview(sub)
         }
@@ -96,14 +157,20 @@ final class MarkPanel: NSPanel {
             footRule.wantsLayer = true
             footRule.layer?.backgroundColor = failedInk.cgColor
             tile.addSubview(footRule)
+        }
+        // A tile that is still keeping can be clicked away too, in case `taste` never answers.
+        if !ok || pending {
             let click = ClickView(frame: tile.bounds)
             click.onClick = { [weak self] in self?.dismiss() }
             tile.addSubview(click)
         }
-
         contentView = tile
+        setAccessibilityLabel(label)
+    }
+
+    private func appear() {
         let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let target = NSRect(x: screen.maxX - width - 16, y: screen.minY + 16, width: width, height: 52)
+        let target = NSRect(x: screen.maxX - MarkPanel.width - 16, y: screen.minY + 16, width: MarkPanel.width, height: 52)
         let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         setFrame(reduce ? target : target.offsetBy(dx: 0, dy: -6), display: false)
         alphaValue = reduce ? 1 : 0
@@ -115,19 +182,26 @@ final class MarkPanel: NSPanel {
                 animator().setFrame(target, display: true)
             }
         }
-        setAccessibilityLabel(label)
-        NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [.announcement: ok ? "Kept" : "Not kept, retrying", .priority: NSAccessibilityPriorityLevel.high.rawValue])
-        if ok { scheduleFade(after: 1.6, reduce: reduce) }
     }
 
+    private func finish(label: String, ok: Bool) {
+        NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [.announcement: ok ? "Kept" : "Not kept, retrying", .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        if ok { scheduleFade(after: MarkPanel.hold, reduce: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) }
+    }
+
+    // A tile that says something new starts its time again, so an earlier timer does nothing.
     private func scheduleFade(after seconds: TimeInterval, reduce: Bool) {
+        fade += 1
+        let turn = fade
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
-            guard let self = self, self.isVisible else { return }
-            if self.mouseInside() { self.scheduleFade(after: 0.4, reduce: reduce); return }
+            guard let self = self, self.isVisible, self.fade == turn else { return }
+            if self.mouseInside() { self.scheduleFade(after: 1.6, reduce: reduce); return }
             NSAnimationContext.runAnimationGroup({ ctx in
                 ctx.duration = reduce ? 0.12 : 0.4
                 self.animator().alphaValue = 0
-            }, completionHandler: { self.dismiss() })
+            }, completionHandler: {
+                if self.fade == turn { self.dismiss() } else { self.alphaValue = 1 }
+            })
         }
     }
 
@@ -135,7 +209,9 @@ final class MarkPanel: NSPanel {
 
     func dismiss() {
         close()
-        if MarkPanel.shown === self { MarkPanel.shown = nil }
+        guard MarkPanel.shown === self else { return }
+        MarkPanel.shown = nil
+        if state == .failed, MarkPanel.unsaid > 0 { MarkPanel.sayUnsaid(thumb: nil) }
     }
 }
 

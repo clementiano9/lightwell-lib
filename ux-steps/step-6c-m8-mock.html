@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lightwell, M8 mock</title>
+<link rel="stylesheet" href="design-tokens.css">
+<style>:root{--end-warm:#C98B5B;--end-cool:#7F9DB8;--end-dusk:#4A3B47;--end-noon:#FFFDF8}</style>
+<style>
+/* Step 6c: the M8 interface as a working page. Real tokens and fonts, pictures in m8-mock/. Type uses the nine roles only. */
+*,*::before,*::after{box-sizing:border-box}
+:root{--room:12px;--row:204px;--panel-max:1720px}
+@media(max-width:760px){:root{--room:0px;--row:132px}}
+html,body{height:100%;margin:0}
+html{-webkit-font-smoothing:antialiased;font-optical-sizing:auto}
+body{overflow:hidden;background:var(--paper);color:var(--ink);font:var(--text-body);letter-spacing:var(--tracking-body);font-variant-numeric:tabular-nums}
+body::before{content:"";position:fixed;inset:0;z-index:50;pointer-events:none;background:var(--grain-image);background-size:var(--grain-size);opacity:var(--grain-opacity);mix-blend-mode:var(--grain-blend)}
+[hidden]{display:none!important}
+h1,h2,p,ul,dl,dd{margin:0;padding:0;list-style:none}
+h1,h2,button,input,textarea{font:inherit;letter-spacing:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;border-radius:var(--radius-control)}
+a{color:inherit;text-decoration:none;border-radius:var(--radius-control)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+h1:focus{outline:none}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:var(--stroke-icon);stroke-linecap:round;stroke-linejoin:round}
+.t-ledge{font:var(--text-ledge);letter-spacing:var(--tracking-ledge)}
+.t-label{font:var(--text-label);letter-spacing:var(--tracking-label)}
+.t-meta{font:var(--text-meta);letter-spacing:var(--tracking-meta);color:var(--ink-3)}
+.t-note{font:var(--text-note);letter-spacing:var(--tracking-note);color:var(--pencil)}
+
+/* shell */
+.app{position:relative;display:flex;flex-direction:column;height:calc(100dvh - 2*var(--room));width:calc(100% - 2*var(--room));max-width:var(--panel-max);margin:var(--room) auto;background:var(--glass);border:var(--hairline) solid var(--rule);border-radius:var(--radius-panel);overflow:hidden}
+.top{display:flex;align-items:center;gap:var(--sp-6);padding:var(--sp-4) var(--gutter);flex:none}
+.search{display:flex;align-items:center;gap:var(--sp-2);flex:0 1 300px;min-width:0;height:36px;border-bottom:var(--hairline) solid var(--rule);color:var(--ink-3)}
+.search:focus-within{border-bottom-color:var(--live)}
+.search input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--ink);padding:0}
+.search input::placeholder{color:var(--ink-3);opacity:1}
+.search input::-webkit-search-cancel-button{display:none}
+.tools{display:flex;gap:var(--sp-1);margin-left:calc(-1*var(--sp-3))}
+.places{display:flex;gap:var(--sp-6);margin-left:auto;font:var(--text-label);letter-spacing:var(--tracking-label);color:var(--ink-2)}
+.places a{padding:8px 0;border-radius:0}
+.places a:hover,.places a[aria-current]{color:var(--ink)}
+.places a[aria-current]{box-shadow:inset 0 -1px 0 var(--ink-3)}
+
+/* icon button: 36px box, 44px hit area, a name for assistive technology and a tip on hover and focus */
+.ib{position:relative;display:inline-grid;place-items:center;flex:none;width:36px;height:36px;color:var(--ink-3)}
+.ib::before{content:"";position:absolute;inset:-4px}
+.ib:hover,.ib[aria-pressed=true],.ib[aria-expanded=true],.ib.is-set{color:var(--ink)}
+.ib:hover{background:var(--paper)}
+.ib[disabled]{color:var(--rule);background:none;cursor:default}
+.ib.is-set::after{content:"";position:absolute;left:8px;right:8px;bottom:4px;height:1px;background:var(--ink)}
+.ib.s{width:28px;height:28px}
+.tip{position:fixed;z-index:60;padding:3px 8px;background:var(--glass);border:var(--hairline) solid var(--rule);border-radius:var(--radius-control);color:var(--ink-2);font:var(--text-meta);letter-spacing:var(--tracking-meta);pointer-events:none;max-width:32ch}
+
+/* colour and light: the ends are swatches, not words */
+.fade{position:absolute;z-index:20;display:grid;gap:var(--sp-1);padding:var(--sp-3) var(--sp-4);background:var(--glass);border:var(--hairline) solid var(--rule);border-radius:var(--radius-panel)}
+.fade label{display:grid;grid-template-columns:44px 14px 132px 14px;align-items:center;gap:var(--sp-2);font:var(--text-label);letter-spacing:var(--tracking-label);color:var(--ink-2)}
+.end{width:14px;height:14px;border-radius:50%;box-shadow:0 0 0 1px var(--rule)}
+input[type=range]{appearance:none;width:100%;height:28px;margin:0;background:none}
+input[type=range]::-webkit-slider-runnable-track{height:28px;background:linear-gradient(var(--ink-3),var(--ink-3)) 0 50%/100% 1px no-repeat,linear-gradient(var(--ink-3),var(--ink-3)) 50% 50%/1px 9px no-repeat}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:16px;height:16px;margin-top:6px;border-radius:50%;border:1px solid var(--ink-2);background:radial-gradient(circle,var(--ink) 0 1.5px,var(--glass) 2px)}
+
+/* stage */
+.stage{position:relative;flex:1;min-height:0}
+.view{position:absolute;inset:0;overflow:hidden auto;padding:var(--sp-2) var(--gutter) var(--sp-16);scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
+.view.deep{background:var(--ledge);border-top:var(--hairline) solid var(--rule);padding-top:0}
+
+/* frame */
+.frame{position:relative;display:block;flex:none;border-radius:var(--radius-frame);background:var(--latent);box-shadow:var(--frame-contact);overflow:hidden;transition:opacity var(--dur-dial) var(--ease-out)}
+.frame img,.frame video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.frame video{opacity:0;transition:opacity var(--dur-reveal) var(--ease-out)}
+.frame.is-playing video{opacity:1}
+.frame::before{content:"";position:absolute;inset:0;z-index:2;box-shadow:inset 0 0 0 1px var(--frame-edge);border-radius:inherit;pointer-events:none}
+.frame::after{content:"";position:absolute;inset:0;z-index:1;background:var(--grain-image);background-size:160px;opacity:var(--frame-grain-opacity);mix-blend-mode:var(--frame-grain-blend);pointer-events:none}
+.frame.dim{opacity:.22}
+.corner{position:absolute;z-index:3;left:8px;bottom:8px;display:grid;place-items:center;width:24px;height:24px;background:var(--glass);color:var(--ink);border-radius:var(--radius-control);transition:opacity var(--dur-reveal) var(--ease-out)}
+.corner .ic{width:16px;height:16px}
+.is-playing .corner{opacity:0}
+.words-frame{padding:var(--sp-4);background:var(--glass);color:var(--ink);text-align:left}
+.words-frame.voice{display:grid;place-items:center;color:var(--ink-2)}
+.wave{display:flex;align-items:center;gap:3px;height:48px}
+.wave i{width:2px;background:currentColor;border-radius:1px}
+
+/* walls: every full row ends on the right edge */
+.wall{display:grid;gap:var(--gap-frame)}
+.wrow{display:flex;gap:var(--gap-frame)}
+.ledge{margin-bottom:var(--gap-ledge)}
+.head{display:flex;align-items:center;gap:var(--sp-1);min-height:36px;margin-bottom:var(--sp-2)}
+.head h2 a:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--ink-3)}
+.on-hover{opacity:0;transition:opacity var(--dur-reveal) var(--ease-out)}
+.head:hover .on-hover,.head:focus-within .on-hover,.lead-box:hover .on-hover,.on-hover:focus-visible{opacity:1}
+@media(hover:none){.on-hover{opacity:1}.why.on-hover{display:none}}
+.opening{display:grid;gap:var(--gap-frame);margin-bottom:var(--gap-ledge)}
+.opening-top{display:grid;column-gap:var(--gap-frame)}
+.opening-top .head{align-items:flex-end}
+.opening-top .head>*{padding-bottom:4px;text-wrap:balance}
+.lead-box{position:relative}
+.putback{position:absolute;z-index:4;right:8px;top:8px;background:var(--glass);color:var(--ink)}
+
+/* no hover, no tip: an icon that is not common knowledge shows its word */
+@media(hover:none){.putback.ib{top:auto;bottom:8px;display:inline-flex;gap:4px;width:auto;padding:0 8px;font:var(--text-label);letter-spacing:var(--tracking-label)}.putback::after{content:"put back"}.putback .ic{width:16px;height:16px}}
+
+/* deep and search */
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:var(--sp-6);height:60px;background:var(--ledge)}
+.back{display:inline-flex;align-items:center;flex:none;height:36px;margin-left:-7px;font:var(--text-label);letter-spacing:var(--tracking-label);color:var(--ink-2)}
+.back:hover,.word:hover{color:var(--ink)}
+.seg{display:flex;flex-wrap:wrap;gap:2px}
+.seg button{flex:none;padding:6px 10px;font:var(--text-label);letter-spacing:var(--tracking-label);color:var(--ink-3)}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-checked=true]{color:var(--ink);background:var(--ledge)}
+.deep .seg button[aria-checked=true]{background:var(--glass)}
+.word{display:inline-flex;align-items:center;gap:var(--sp-1);flex:none;height:36px;font:var(--text-label);letter-spacing:var(--tracking-label);color:var(--ink-2)}
+.right{margin-left:auto}
+.to-group{display:inline-flex;align-items:center;flex:none;color:var(--ink)}
+.to-group .ic{color:var(--ink-3)}
+.to-group:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--ink-3)}
+
+/* image page: covers the bar too, so the picture has the room to itself */
+.image{position:absolute;inset:0;z-index:12;display:flex;flex-direction:column;background:var(--glass);overflow:hidden auto;animation:in var(--dur-reveal) var(--ease-out)}
+@keyframes in{from{opacity:0}}
+.image .bar{flex:none;height:64px;padding:0 var(--gutter);background:var(--glass)}
+.pair{flex:1;display:grid;grid-template-columns:auto 300px;gap:var(--sp-12);align-content:center;justify-content:center;align-items:start;padding:0 var(--gutter) 64px}
+.side{display:grid;gap:var(--sp-6);align-content:start;min-width:0}
+.note-in{display:block;width:100%;resize:none;overflow:hidden;border:0;border-bottom:var(--hairline) solid transparent;border-radius:0;background:none;padding:0 0 4px;outline:0;color:var(--pencil);font:italic var(--text-title);letter-spacing:var(--tracking-title);field-sizing:content}
+.note-in::placeholder{color:var(--ink-3);opacity:1}
+.note-in:hover{border-bottom-color:var(--rule)}
+.note-in:focus{border-bottom-color:var(--live)}
+.stack{display:grid;gap:4px}
+.stack a:hover,.names a:hover{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--ink-3)}
+.sent{display:inline-flex;align-items:center;gap:6px;color:var(--ink);font:var(--text-label);letter-spacing:var(--tracking-label)}
+.look{display:grid;gap:var(--sp-3)}
+.sws{display:flex;gap:4px}
+.sw{display:block;width:32px;height:32px;border-radius:var(--radius-frame);box-shadow:inset 0 0 0 1px var(--frame-edge)}
+.names{display:grid;gap:var(--sp-2);justify-items:start}
+.tags{display:flex;flex-wrap:wrap;gap:4px var(--sp-4);font:var(--text-label);letter-spacing:var(--tracking-label);color:var(--ink-2)}
+.has-pop{position:relative;display:inline-block}
+.has-pop>button,.has-pop>a{padding:3px 0}
+.has-pop>button:hover{color:var(--ink)}
+.pop{position:absolute;z-index:8;left:-9px;top:100%;display:none;width:max-content;max-width:240px;padding:3px 8px;background:var(--glass);border:var(--hairline) solid var(--rule);border-radius:var(--radius-control);color:var(--ink-2);font:var(--text-meta);letter-spacing:var(--tracking-meta)}
+.has-pop:hover .pop,.has-pop:focus-within .pop{display:block}
+.x{display:none;margin-left:2px;color:var(--ink-3)}
+.x .ic{width:14px;height:14px;display:block}
+.x:hover{color:var(--ink)}
+.editing .x{display:inline-block;vertical-align:-2px}
+.editing .pop{display:none!important}
+.field{display:none;width:112px;border:0;border-bottom:var(--hairline) solid var(--rule);border-radius:0;background:none;padding:3px 0;color:var(--ink);font:var(--text-meta);letter-spacing:var(--tracking-meta)}
+.field::placeholder{color:var(--ink-3);opacity:1}
+.editing .field{display:inline-block}
+.foot{display:flex;align-items:center;gap:var(--sp-4);margin-left:-8px}
+.foot .ib{margin-right:calc(-1*var(--sp-2))}
+.foot .word{color:var(--ink-3)}
+.foot .word:hover{color:var(--ink)}
+.foot .go:hover{color:var(--failed)}
+.details{display:grid;grid-template-columns:64px minmax(0,1fr);gap:var(--sp-2) var(--sp-3);font:var(--text-meta);letter-spacing:var(--tracking-meta);color:var(--ink-2);overflow-wrap:anywhere}
+.details dt{color:var(--ink-3)}
+.details a,.details button{color:var(--live)}
+.on-print{position:absolute;z-index:4;left:12px;bottom:12px;display:flex;background:var(--glass);border-radius:var(--radius-control)}
+.on-print{flex-wrap:wrap;max-width:calc(100% - 24px)}
+.on-print .word{padding:0 12px;color:var(--ink)}
+.on-print .word+.word{border-left:var(--hairline) solid var(--rule);border-radius:0}
+.on-print.only-icon{left:auto;right:12px}
+.on-print .ib{color:var(--ink)}
+
+/* settings: one page, like the last page of a book */
+.colophon{max-width:760px;margin:0 auto;padding-top:var(--sp-8)}
+.colophon section{display:grid;grid-template-columns:200px minmax(0,1fr);padding-bottom:var(--sp-12)}
+.colophon h2{padding-top:7px}
+.r{display:grid;grid-template-columns:148px minmax(0,1fr);align-items:center;column-gap:var(--sp-4);min-height:40px}
+.r .cell{display:flex;align-items:center;gap:var(--sp-1);min-width:0}
+.r .v{min-width:0;color:var(--ink-2);overflow-wrap:anywhere}
+.r .seg{margin-left:-10px}
+.r .after{grid-column:2/-1;padding-bottom:var(--sp-2)}
+.r .sent{font:var(--text-body);letter-spacing:var(--tracking-body);color:var(--ink-2)}
+
+@media(max-width:959px){
+  .pair{grid-template-columns:minmax(0,1fr);align-content:start;gap:var(--sp-6)}
+  .pair>.frame{justify-self:center}
+}
+@media(max-width:760px){.app{border:0;border-radius:0}}
+@media(max-width:599px){
+  .top{flex-wrap:wrap;gap:0 var(--sp-4);padding:var(--sp-2) var(--gutter) var(--sp-3)}
+  .search{order:3;flex:1 1 60%}
+  .tools{order:4;margin:0 -8px 0 0}
+  .places{gap:var(--sp-4)}
+  .deep .bar{gap:var(--sp-2);margin:0 calc(-1*var(--gutter));padding:0 var(--gutter);overflow:auto hidden;scrollbar-width:none}
+  .deep .bar .seg{flex-wrap:nowrap}
+  .keep{margin-left:0}
+  .colophon{padding-top:var(--sp-4)}
+  .colophon section{grid-template-columns:minmax(0,1fr);gap:var(--sp-1);padding-bottom:var(--sp-8)}
+  .r{grid-template-columns:112px minmax(0,1fr);column-gap:var(--sp-2)}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0s!important;transition-duration:0s!important}}
+/* outside the design */
+.proto{position:fixed;right:20px;bottom:20px;z-index:70;padding:6px 10px;background:var(--ink);color:var(--glass);border-radius:4px;font:var(--text-meta)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-loupe" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.5 12.5l4 4"/></symbol>
+<symbol id="i-fade" viewBox="0 0 20 20"><path d="M3 6.5h14M3 13.5h14"/><circle cx="7" cy="6.5" r="1.8"/><circle cx="13" cy="13.5" r="1.8"/></symbol>
+<symbol id="i-pause" viewBox="0 0 20 20"><path d="M7 4.5v11M13 4.5v11"/></symbol>
+<symbol id="i-play" viewBox="0 0 20 20"><path d="M6.5 4.5l8 5.5-8 5.5z"/></symbol>
+<symbol id="i-back" viewBox="0 0 20 20"><path d="M12.5 15l-5-5 5-5"/></symbol>
+<symbol id="i-next" viewBox="0 0 20 20"><path d="M7.5 15l5-5-5-5"/></symbol>
+<symbol id="i-not" viewBox="0 0 20 20"><path d="M6 6l8 8M14 6l-8 8"/></symbol>
+<symbol id="i-used" viewBox="0 0 20 20"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></symbol>
+<symbol id="i-pin" viewBox="0 0 20 20"><path d="M10 4v8.5M4 13.5h12"/><circle cx="10" cy="3.5" r="1" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 20 20"><path d="M4 16l1-4 8.5-8.5a1.4 1.4 0 0 1 2 0l1 1a1.4 1.4 0 0 1 0 2L8 15l-4 1z"/><path d="M12 5l3 3"/></symbol>
+<symbol id="i-regroup" viewBox="0 0 20 20"><rect x="2.5" y="6.5" width="15" height="7" rx="1"/><path d="M10 3.5v13" stroke-dasharray="1.6 2"/></symbol>
+<symbol id="i-sweep" viewBox="0 0 20 20"><path d="M4 16.5L15.5 5M4 16.5L17 9.5M4 16.5L11.5 3.5"/></symbol>
+<symbol id="i-drawer" viewBox="0 0 20 20"><rect x="3" y="8" width="14" height="8.5" rx="1"/><path d="M8 12.5h4M4 8l1.5-3.5h9L16 8"/></symbol>
+<symbol id="i-out" viewBox="0 0 20 20"><path d="M6 14l8-8M7.5 6H14v6.5"/></symbol>
+<symbol id="i-sent" viewBox="0 0 20 20"><path d="M6.5 6.5H4a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1h-2.5M7 16.5h6M10 10.5v-8M7.5 5L10 2.5 12.5 5"/></symbol>
+<symbol id="i-copy" viewBox="0 0 20 20"><rect x="7" y="7" width="9.5" height="9.5" rx="1"/><path d="M4.5 13h-1V4.5a1 1 0 0 1 1-1H13v1"/></symbol>
+<symbol id="i-again" viewBox="0 0 20 20"><path d="M15.5 10a5.5 5.5 0 1 1-1.8-4.1M14.5 3v3.5H11"/></symbol>
+</svg>
+
+<div class="app" id="app">
+  <header class="top" id="top">
+    <a class="t-ledge" href="#/table">Lightwell</a>
+    <form class="search" role="search" id="search">
+      <svg class="ic" aria-hidden="true"><use href="#i-loupe"/></svg>
+      <input id="q" type="search" placeholder="search" aria-label="Search" autocomplete="off" spellcheck="false">
+      <button type="button" class="ib s" id="clear" aria-label="Clear the search" hidden><svg class="ic" aria-hidden="true"><use href="#i-not"/></svg></button>
+    </form>
+    <div class="tools">
+      <button class="ib" id="fade-btn" aria-label="Colour and light" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-fade"/></svg></button>
+      <button class="ib" id="clips-btn"><svg class="ic" aria-hidden="true"><use/></svg></button>
+    </div>
+    <nav class="places" aria-label="Places"><a href="#/deep" data-p="deep">deep</a><a href="#/sheets" data-p="sheets">sheets</a><a href="#/settings" data-p="settings">settings</a></nav>
+  </header>
+  <div class="fade" id="fade" role="group" aria-label="Fade by colour and light" hidden>
+    <label>colour<i class="end" style="background:var(--end-warm)"></i><input type="range" min="-1" max="1" step=".02" value="0" id="s-colour" aria-label="Colour, warm to cool"><i class="end" style="background:var(--end-cool)"></i></label>
+    <label>light<i class="end" style="background:var(--end-dusk)"></i><input type="range" min="-1" max="1" step=".02" value="0" id="s-light" aria-label="Light, dusk to noon"><i class="end" style="background:var(--end-noon)"></i></label>
+  </div>
+  <main class="stage" id="stage"></main>
+</div>
+<div class="tip" id="tip" aria-hidden="true" hidden></div>
+<button class="proto" id="proto">light / dark</button>
+
+<script src="m8-mock/data.js"></script>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const ic = (n) => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const ib = (n, label, x = "", cls = "") => `<button class="ib ${cls}" aria-label="${label}" ${x}>${ic(n)}</button>`;
+const el = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+const F = Object.fromEntries(FRAMES.map((f) => [f.id, f]));
+const params = new URLSearchParams(location.search);
+if (params.has("bare")) $("#proto").hidden = true;
+
+const GAP = 12, DAY = 864e5, LEAD = "ember-ridge";
+const GROUPS = {
+  "dusk-and-grain": ["dusk and grain", "soft light, polygon shapes, warm gradient", true],
+  "type-that-carries": ["type that carries a page", "letters large enough to be the picture", true],
+  "quiet-screens": ["quiet screens", "one thing at a time on a plain ground", false],
+};
+const NEWEST = new Date(FRAMES[0].at);
+const age = (f) => (NEWEST - new Date(f.at)) / DAY;
+const day = (f) => { const d = new Date(f.at); return `${d.getDate()} ${d.toLocaleString("en-GB", { month: "short" })}`; };
+const ar = (f) => f.ar || (f.type === "text" ? 1.35 : 1.1);
+const css = (n) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n));
+
+/* ------------------------------------------------------------ frame */
+function frame(f, w, h, row) {
+  const kind = f.type === "video" ? "clip" : f.type;
+  const b = el(`<button class="frame" data-id="${f.id}" data-row="${row}" aria-label="${f.title}, ${kind}, kept ${day(f)}" style="width:${w.toFixed(2)}px;height:${h.toFixed(2)}px"></button>`);
+  fill(b, f);
+  if (f.type === "video") {
+    b.dataset.clip = f.clip || "";
+    b.append(el(`<span class="corner">${ic(f.url && !f.clip ? "out" : "play")}</span>`));
+  }
+  b.classList.toggle("dim", faded(f));
+  return b;
+}
+function fill(b, f, alt = "") {
+  if (f.type === "text") { b.classList.add("words-frame", "t-ledge"); b.append(f.title); }
+  else if (f.type === "voice") { b.classList.add("words-frame", "voice"); b.append(el(`<span class="wave">${[8, 18, 30, 44, 26, 36, 48, 30, 16, 28, 40, 22, 12, 20, 8].map((x) => `<i style="height:${x}px"></i>`).join("")}</span>`)); }
+  else b.append(el(`<img alt="${alt}" src="m8-mock/${f.id}.jpg" draggable="false">`));
+}
+const rgb = (x) => { const n = parseInt(x.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
+function faded(f) {
+  const c = Number($("#s-colour").value), l = Number($("#s-light").value);
+  if (!f.palette || (Math.abs(c) < .08 && Math.abs(l) < .08)) return false;
+  const p = f.palette.slice(0, 4).map(rgb), mean = (g) => p.reduce((a, x) => a + g(x), 0) / p.length;
+  const warm = mean(([r, , b]) => r - b), lt = mean(([r, g, b]) => r * .3 + g * .6 + b * .1);
+  return (c < -.08 && warm < -.18 * c) || (c > .08 && warm > .12 - .12 * c) || (l < -.08 && lt > .62 + .2 * l) || (l > .08 && lt < .4 + .2 * l);
+}
+
+/* ------------------------------------------------------------ walls */
+// Fills rows to the width, choosing the break that lands nearest the target height. The last row keeps the target height.
+function rows(items, W, target, max = 99) {
+  const out = [];
+  let r = [], s = 0;
+  const height = (n, sum) => (W - GAP * (n - 1)) / sum;
+  for (const f of items) {
+    r.push(f); s += ar(f);
+    const h = height(r.length, s);
+    if (h > target) continue;
+    const before = r.length > 1 ? height(r.length - 1, s - ar(f)) : Infinity;
+    if (before - target < target - h && before < target * 1.25) { r.pop(); out.push([r, before]); r = [f]; s = ar(f); }
+    else { out.push([r, h]); r = []; s = 0; }
+    if (out.length === max) return out;
+  }
+  // A nearly full last row is stretched to the edge; a short one keeps the target height.
+  if (r.length) { const h = height(r.length, s); out.push([r, h <= target * 1.4 ? h : target]); }
+  return out;
+}
+function wall(rs, key) {
+  const w = el('<div class="wall"></div>');
+  for (const [r, h] of rs) { const d = el('<div class="wrow"></div>'); r.forEach((f) => d.append(frame(f, h * ar(f), h, key))); w.append(d); }
+  return w;
+}
+// The lead beside two rows of Fresh. For each way to split the rows there is one height at which every edge meets; take the best.
+function opening(lead, fresh, W, target) {
+  let best = null;
+  const sum = (l) => l.reduce((a, f) => a + ar(f), 0);
+  for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6 && a + b <= fresh.length; b++) {
+    const s1 = sum(fresh.slice(0, a)), s2 = sum(fresh.slice(a, a + b));
+    const at = (H) => { const R = W - GAP - H * ar(lead); return [(R - GAP * (a - 1)) / s1, (R - GAP * (b - 1)) / s2, R]; };
+    let lo = 160, hi = 900;
+    for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2, [h1, h2] = at(m); if (h1 + h2 + GAP > m) lo = m; else hi = m; }
+    const [h1, h2, R] = at(lo);
+    if (R < 220 || h1 < 90 || h2 < 90) continue;
+    const cost = Math.abs(lo - target) / target + (Math.abs(h1 - h2) / target) * .9;
+    if (!best || cost < best.cost) best = { cost, H: lo, h1, h2, a, b, R };
+  }
+  return best;
+}
+
+/* ------------------------------------------------------------ views */
+const stage = $("#stage");
+const width = () => stage.clientWidth - 2 * css("--gutter");
+const visual = (f) => f.type !== "text" && f.type !== "voice";
+
+function table() {
+  const v = el('<div class="view"><h1 class="vh" tabindex="-1">The table</h1></div>');
+  const lead = F[LEAD], fresh = FRAMES.filter((f) => age(f) < 7 && visual(f)), W = width(), t = css("--row");
+  const o = el('<section class="opening"></section>');
+  const note = `<p class="t-note">${lead.note}</p>`, name = '<h2 class="t-ledge">fresh</h2>';
+  const box = el('<div class="lead-box"></div>');
+  const back = ib("drawer", "Put back", "", "s putback on-hover");
+  const fit = innerWidth >= 760 && opening(lead, fresh, W, Math.min(innerHeight * .5, 460));
+  if (fit) {
+    const top = el(`<div class="opening-top" style="grid-template-columns:${fit.H * ar(lead)}px ${fit.R}px"></div>`);
+    box.append(frame(lead, fit.H * ar(lead), fit.H, "lead"), el(back));
+    top.append(el(`<div class="head">${note}</div>`), el(`<div class="head">${name}</div>`), box, wall([[fresh.slice(0, fit.a), fit.h1], [fresh.slice(fit.a, fit.a + fit.b), fit.h2]], "fresh"));
+    o.append(top);
+    const rest = fresh.slice(fit.a + fit.b);
+    if (rest.length) o.append(wall(rows(rest, W, t), "fresh"));
+  } else {
+    const h = Math.min(W / ar(lead), innerHeight * .5);
+    box.append(frame(lead, h * ar(lead), h, "lead"), el(back));
+    o.append(el(`<div class="head" style="margin:0">${note}</div>`), box, el(`<div class="head" style="margin:var(--sp-3) 0 0">${name}</div>`), wall(rows(fresh, W, t), "fresh"));
+  }
+  v.append(o);
+  for (const [g, [, , pinned]] of Object.entries(GROUPS)) if (pinned) v.append(ledge(g, (f) => f.id !== LEAD && age(f) >= 7, innerWidth < 760 ? 2 : 1));
+  return v;
+}
+function ledge(g, keep, max) {
+  const [name, why, pinned] = GROUPS[g];
+  const s = el(`<section class="ledge" aria-label="${name}"><div class="head"><h2 class="t-ledge"><a href="#/group/${g}">${name}</a></h2>${ib("pin", pinned ? "On the table, take it off" : "Pin to the table", `aria-pressed="${pinned}"`, pinned ? "on-hover" : "")}<span class="t-meta why on-hover">${why}</span></div></section>`);
+  s.append(wall(rows(FRAMES.filter((f) => f.groups?.includes(g) && keep(f)), width(), css("--row"), max), g));
+  return s;
+}
+const KINDS = [["image", "pictures"], ["video", "clips"], ["text", "words"], ["voice", "voice"]];
+function deep(q, type) {
+  const v = el('<div class="view deep"><h1 class="vh" tabindex="-1">Deep</h1></div>'), W = width(), t = css("--row");
+  const bar = el(`<div class="bar"><a class="back" href="#/table" aria-label="Back to the table">${ic("back")}table</a></div>`);
+  v.append(bar);
+  if (!q) {
+    bar.append(el(`<a class="word right" href="#/deep">${ic("sweep")}sweep</a>`));
+    v.append(ledge("quiet-screens", () => true, 1));
+    const by = {};
+    for (const f of FRAMES) (by[f.at.slice(0, 7)] ??= []).push(f);
+    for (const [k, l] of Object.entries(by)) {
+      const s = el(`<section class="ledge"><div class="head"><h2 class="t-ledge">${new Date(`${k}-01`).toLocaleString("en-GB", { month: "long" })}</h2></div></section>`);
+      s.append(wall(rows(l, W, t, 3), k));
+      v.append(s);
+    }
+    return v;
+  }
+  const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hit = (f) => toks.filter((x) => [f.title, f.note, f.for, ...(f.tags || []), ...(f.mood || [])].join(" ").toLowerCase().includes(x));
+  const all = FRAMES.map((f) => [f, hit(f)]).filter(([, h]) => h.length).sort((a, b) => b[1].length - a[1].length);
+  const shown = all.filter(([f]) => !type || f.type === type);
+  const kinds = KINDS.filter(([k]) => all.some(([f]) => f.type === k));
+  if (kinds.length > 1) bar.append(el(`<div class="seg" role="radiogroup" aria-label="Kind">${[["", "all"], ...kinds].map(([k, n]) => `<button role="radio" aria-checked="${(type || "") === k}" data-kind="${k}">${n}</button>`).join("")}</div>`));
+  if (!shown.length) { v.append(el('<p class="t-note">Nothing like that yet.</p>')); return v; }
+  for (const [g, [n, y]] of Object.entries(GROUPS)) if (toks.some((x) => `${n} ${y}`.includes(x))) bar.append(el(`<a class="to-group t-ledge" href="#/group/${g}">${n}${ic("next")}</a>`));
+  bar.append(el(`<button class="word right keep" aria-label="Keep as group">${ic("regroup")}<span>keep as group</span></button>`));
+  const w = wall(rows(shown.map(([f]) => f), W, t * 1.08), "res");
+  v.append(w);
+  for (const b of $$(".frame", w)) b.dataset.tip = shown.find(([f]) => f.id === b.dataset.id)[1].join(", ");
+  for (const b of $$("[data-kind]", bar)) b.onclick = () => { location.hash = `#/search/${encodeURIComponent(q)}${b.dataset.kind ? `/${b.dataset.kind}` : ""}`; };
+  return v;
+}
+function settings() {
+  const val = (t, n, label) => `<span class="cell"><span class="v">${t}</span>${n ? ib(n, label, "", "s") : ""}</span>`;
+  const seg = (n, o, on = 0) => `<div class="seg" role="radiogroup" aria-label="${n}">${o.map((x, i) => `<button role="radio" aria-checked="${i === on}">${x}</button>`).join("")}</div>`;
+  const r = (n, b, after) => `<div class="r"><span>${n}</span>${b}${after ? `<p class="after t-meta">${after}</p>` : ""}</div>`;
+  const sec = (n, ...b) => `<section><h2 class="t-ledge">${n}</h2><div>${b.join("")}</div></section>`;
+  const v = el(`<div class="view"><h1 class="vh" tabindex="-1">Settings</h1><div class="colophon">
+    ${sec("library", r("Folder", val("~/Taste", "copy", "Copy the path")), r("Index", val("up to date", "again", "Rebuild the index")), r("Export", val("taste export", "copy", "Copy the command")), r("Import", val("taste import", "copy", "Copy the command")), r("Sweep", val("Sundays")), r("Let go", val("gone after 30 days")))}
+    ${sec("privacy", r("Send to Claude", seg("Send to Claude", ["never", "when I choose", "every new picture"], 1), "A small copy, for tags. Never the file."), r("Through", seg("Through", ["Claude Code", "API key"])), r("Sent", `<span class="sent">${ic("sent")}12 pictures, last on 24 Dec</span>`))}
+    ${sec("capture", r("Keep anything", val("⌃⌘K")), r("Inbox", val("~/Taste/inbox", "copy", "Copy the path")), r("Originals", seg("Originals", ["stay", "go to the Trash"])))}
+    ${sec("AI tools", r("Claude Code", val("asks when it needs references", "copy", "Copy the install command")), ...["Codex", "Gemini CLI", "Cursor"].map((x) => r(x, val("not connected", "copy", "Copy the install command"))))}
+    ${sec("about", r("Theme", seg("Theme", ["auto", "light", "dark"])), r("Clips", seg("Clips", ["play", "still"])), r("Checks", val("all good", "again", "Run the checks")), r("Version", val("0.1.0")))}
+  </div></div>`);
+  for (const b of $$(".seg button", v)) b.onclick = () => $$("button", b.parentElement).forEach((x) => x.setAttribute("aria-checked", x === b));
+  return v;
+}
+
+/* ------------------------------------------------------------ image page */
+let from = "#/table", origin = null, seq = [];
+const clipTime = {};
+const REASON = { polygon: "hills drawn as flat, straight-edged shapes", gradient: "the sky runs from plum to sand", landscape: "layered ridges to the horizon", motion: "a short clip", game: "a screen from a game" };
+function image(id) {
+  const f = F[id], i = seq.indexOf(id), place = /search/.test(from) ? "search" : /deep/.test(from) ? "deep" : "table";
+  const v = el(`<section class="image" aria-label="Image"><h1 class="vh" tabindex="-1">${f.title}</h1><div class="bar"><a class="back" href="${from}" aria-label="Back to ${place}">${ic("back")}${place}</a><span class="right">${ib("back", "Previous", `data-step="-1" ${i <= 0 ? "disabled" : ""}`)}${ib("next", "Next", `data-step="1" ${i < 0 || i >= seq.length - 1 ? "disabled" : ""}`)}</span></div></section>`);
+  const app = $("#app").getBoundingClientRect(), narrow = innerWidth < 960, g = css("--gutter");
+  const mw = app.width - 2 * g - (narrow ? 0 : 350), mh = narrow ? innerHeight * .56 : app.height - 130;
+  const h = Math.min(mh, mw / ar(f)), w = h * ar(f);
+  const print = el(`<div class="frame" style="width:${w}px;height:${h}px"></div>`);
+  fill(print, f, f.title);
+  if (f.clip) {
+    const c = clipEl(f);
+    c.preload = "auto";
+    c.style.opacity = 1;
+    c.style.transition = "none";
+    c.addEventListener("loadedmetadata", () => { c.currentTime = clipTime[id] ?? startOf(c); });
+    c.addEventListener("timeupdate", () => { clipTime[id] = c.currentTime; });
+    print.append(c, el(`<span class="on-print only-icon">${ib("pause", "Pause")}</span>`));
+    const b = $(".on-print .ib", print);
+    const paint = () => { b.innerHTML = ic(c.paused ? "play" : "pause"); b.setAttribute("aria-label", c.paused ? "Play" : "Pause"); };
+    c.onplay = c.onpause = paint;
+    b.onclick = () => (c.paused ? c.play() : c.pause());
+    if (playAll) c.play().catch(() => {});
+    paint();
+  } else if (f.type === "video" && f.url) {
+    const state = /media=(\w+)/.exec(location.hash)?.[1];
+    const keep = { fetching: '<span class="word">fetching</span>', failed: '<span class="word" style="color:var(--failed)">not fetched, the video is private</span><button class="word">try again</button>' }[state] ?? '<button class="word">keep the video</button>';
+    print.append(el(`<span class="on-print"><a class="word" href="${f.url}">${ic("out")}youtube.com</a>${keep}</span>`));
+  }
+  else if (f.type === "video") print.append(el('<span class="on-print"><span class="word" style="color:var(--failed)">can\'t play here</span><button class="word">copy path</button></span>'));
+
+  const host = f.url && new URL(f.url).host.replace("www.", "");
+  const sent = id === "sun-crossing" || id === "dusk-hills";
+  const word = (t, why) => `<span class="has-pop"><button>${t}</button><button class="x" aria-label="Remove ${t}">${ic("not")}</button>${why ? `<span class="pop">${why}</span>` : ""}</span>`;
+  const field = (p, label, value = "") => `<input class="field" placeholder="${p}" aria-label="${label}" value="${value}">`;
+  const side = el(`<div class="side">
+    <textarea class="note-in" id="note" rows="1" aria-label="Note" placeholder="add a line">${f.note || ""}</textarea>
+    <div class="stack">
+      <p class="t-label">${f.title}</p>
+      <p class="t-meta">${[f.context, day(f), host && `<a href="${f.url}">${host}</a>`].filter(Boolean).join(" · ")}</p>
+      ${f.for ? `<p class="t-meta">for ${f.for}</p>` : ""}${field("for a project", "For a project", f.for)}
+    </div>
+    ${sent ? `<p class="sent">${ic("sent")}sent to Claude</p>` : ""}
+    ${f.palette ? `<div class="look"><span class="sws">${f.palette.map((c) => `<button class="sw" style="background:${c}" aria-label="Copy ${c}" data-tip="${c}"></button>`).join("")}</span><span class="tags">${f.mood.map((m) => word(m)).join("")}${field("mood", "Add a mood")}</span></div>` : ""}
+    <div class="names">${(f.groups || []).map((k) => `<span class="has-pop t-ledge"><a href="#/group/${k}">${GROUPS[k][0]}</a><button class="x" aria-label="Take out of ${GROUPS[k][0]}">${ic("not")}</button><span class="pop">${GROUPS[k][1]}</span></span>`).join("")}${field("group", "Add to a group")}
+      <span class="tags">${(f.tags || []).map((t) => word(t, REASON[t] || "seen in the picture")).join("")}${field("tag", "Add a tag")}</span></div>
+    <div class="foot">${ib("pencil", "Edit", 'aria-pressed="false" data-edit')}<button class="word" data-details aria-expanded="false">details</button><button class="word go">let go</button></div>
+    <dl class="details" hidden><dt>file</dt><dd>~/Taste/frames/${f.at}-${f.id}.md <button>copy</button></dd><dt>Claude</dt><dd>${sent ? "tagged 24 Dec" : "not sent"} <button>${sent ? "stop" : "send"}</button></dd><dt>handed to</dt><dd><a href="#/sheets">Claude Code, 25 Dec</a></dd></dl>
+  </div>`);
+  const pair = el('<div class="pair"></div>');
+  pair.append(print, side);
+  v.append(pair);
+  $("[data-edit]", side).onclick = (e) => {
+    const b = e.currentTarget, on = side.classList.toggle("editing");
+    b.setAttribute("aria-pressed", on);
+    b.setAttribute("aria-label", on ? "Done" : "Edit");
+    b.innerHTML = ic(on ? "used" : "pencil");
+  };
+  $("[data-details]", side).onclick = (e) => { const d = $(".details", side); d.hidden = !d.hidden; e.currentTarget.setAttribute("aria-expanded", !d.hidden); };
+  for (const b of $$("[data-step]", v)) b.onclick = () => step(Number(b.dataset.step));
+  requestAnimationFrame(() => {
+    if (/note=1/.test(location.hash)) $("#note")?.focus();
+    if (origin && !matchMedia("(prefers-reduced-motion:reduce)").matches) {
+      const a = origin, b = print.getBoundingClientRect();
+      print.animate([{ transformOrigin: "0 0", transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width},${a.height / b.height})` }, { transformOrigin: "0 0", transform: "none" }], { duration: 280, easing: "cubic-bezier(.2,.6,.2,1)" });
+    }
+    origin = null;
+  });
+  return v;
+}
+const step = (d) => { const n = seq[seq.indexOf(where().id) + d]; if (n) location.replace(`#/image/${n}`); };
+
+/* ------------------------------------------------------------ clips: a few at a time, in view, never behind something else */
+const PLAY_AT = .6, KEEP_AT = .25, LOOK_S = 12, LONG_S = 30, IDLE_MS = 120000;
+const cap = () => (innerWidth < 760 ? 2 : 4);
+const saved = (() => { try { return localStorage.getItem("m8-clips"); } catch { return null; } })();
+let playAll = saved ? saved === "play" : !matchMedia("(prefers-reduced-motion:reduce)").matches;
+let ratio = new Map(), io = null, hover = null, idle = false, idleTimer = 0;
+const startOf = (v) => (v.duration > 2 ? 1 : 0); // the still is the picture at one second, so motion starts where the still is
+function clipEl(f) {
+  const v = document.createElement("video");
+  Object.assign(v, { muted: true, loop: true, playsInline: true, preload: "none", src: `m8-mock/${f.clip}`, tabIndex: -1 });
+  v.setAttribute("aria-hidden", "true");
+  return v;
+}
+function watch(root) {
+  io?.disconnect();
+  ratio = new Map();
+  io = new IntersectionObserver((es) => { for (const e of es) ratio.set(e.target, e.intersectionRatio); tick(); }, { root, threshold: [0, KEEP_AT, PLAY_AT, 1] });
+  for (const b of $$('.frame[data-clip]:not([data-clip=""])', root)) io.observe(b);
+  paintToggle();
+}
+function tick() {
+  const live = playAll && !idle && !document.hidden && !$(".image");
+  const list = [...ratio].filter(([b]) => b.isConnected && !b.dataset.bad);
+  const usable = list.filter(([b]) => !b.classList.contains("dim"));
+  let want = usable.filter(([b, r]) => b.dataset.on && r >= KEEP_AT).concat(usable.filter(([b, r]) => !b.dataset.on && r >= PLAY_AT)).map(([b]) => b);
+  if (hover && usable.some(([b, r]) => b === hover && r >= KEEP_AT)) want = [hover, ...want.filter((b) => b !== hover)];
+  want = live ? want.slice(0, cap()) : [];
+  for (const [b] of list) if (want.includes(b) !== Boolean(b.dataset.on)) (want.includes(b) ? start : stop)(b);
+}
+function start(b) {
+  b.dataset.on = "1";
+  const f = F[b.dataset.id];
+  let v = $("video", b);
+  if (!v) {
+    v = clipEl(f);
+    $("img", b).after(v);
+    v.addEventListener("loadedmetadata", () => { v.currentTime = clipTime[f.id] ?? startOf(v); });
+    v.addEventListener("timeupdate", () => { clipTime[f.id] = v.currentTime; if (v.duration > LONG_S && v.currentTime > 1 + LOOK_S) v.currentTime = 1; });
+    v.addEventListener("playing", () => b.dataset.on && b.classList.add("is-playing"));
+    v.addEventListener("error", () => { b.dataset.bad = "1"; stop(b); tick(); });
+  } else if (clipTime[f.id] != null) v.currentTime = clipTime[f.id];
+  v.play().catch(() => {});
+}
+function stop(b) { delete b.dataset.on; $("video", b)?.pause(); b.classList.remove("is-playing"); }
+function paintToggle() {
+  const b = $("#clips-btn");
+  b.hidden = !ratio.size && !$$('.frame[data-clip]:not([data-clip=""])', stage).length;
+  $("use", b).setAttribute("href", playAll ? "#i-pause" : "#i-play");
+  b.setAttribute("aria-label", playAll ? "Hold clips still" : "Play clips");
+}
+$("#clips-btn").onclick = () => { playAll = !playAll; try { localStorage.setItem("m8-clips", playAll ? "play" : "still"); } catch { /* storage off */ } paintToggle(); tick(); };
+document.addEventListener("visibilitychange", tick);
+const wake = () => { clearTimeout(idleTimer); if (idle) { idle = false; tick(); } idleTimer = setTimeout(() => { idle = true; tick(); }, IDLE_MS); };
+for (const e of ["pointermove", "keydown", "wheel"]) addEventListener(e, wake, { passive: true });
+wake();
+
+/* ------------------------------------------------------------ routes and keys */
+const where = () => { const [, n, id = "", x = ""] = location.hash.split("?")[0].split("/"); return { n: n || "table", id: decodeURIComponent(id), x }; };
+let base = null, baseHash = "", returnTo = null;
+function route() {
+  const { n, id, x } = where(), old = $(".image");
+  old?.remove();
+  $("#top").inert = n === "image";
+  if (n === "image") {
+    if (!base) { base = table(); baseHash = "#/table"; stage.append(base); watch(base); }
+    if (!seq.length) seq = [...new Set($$(".frame", base).map((b) => b.dataset.id))];
+    $("#app").append(image(id));
+    tick();
+    return;
+  }
+  if (base && baseHash === location.hash) { tick(); if (old) $(`.frame[data-id="${returnTo}"]`, base)?.focus({ preventScroll: true }); return; }
+  base?.remove();
+  base = n === "search" ? deep(id, x) : n === "deep" ? deep("") : n === "settings" ? settings() : table();
+  baseHash = location.hash;
+  stage.append(base);
+  if (document.activeElement !== $("#q")) $("#q").value = n === "search" ? id : "";
+  $("#clear").hidden = n !== "search";
+  for (const a of $$(".places a")) a.toggleAttribute("aria-current", a.dataset.p === n);
+  $(".tools").hidden = n === "settings";
+  watch(base);
+}
+addEventListener("hashchange", route);
+let resizing = 0;
+addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(() => { base?.remove(); base = null; route(); }, 120); });
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".frame[data-id]");
+  if (!b) return;
+  from = location.hash || "#/table";
+  returnTo = b.dataset.id;
+  seq = [...new Set($$(".frame", b.closest(".ledge, .opening, .view")).map((x) => x.dataset.id))];
+  origin = b.getBoundingClientRect();
+  location.hash = `#/image/${b.dataset.id}`;
+});
+const run = () => { const q = $("#q").value.trim(); location.hash = q ? `#/search/${encodeURIComponent(q)}` : "#/deep"; };
+let typing = 0;
+$("#search").onsubmit = (e) => { e.preventDefault(); run(); };
+$("#q").oninput = () => { clearTimeout(typing); typing = setTimeout(run, 200); };
+$("#clear").onclick = () => { location.hash = "#/table"; };
+const closeFade = () => { $("#fade").hidden = true; $("#fade-btn").setAttribute("aria-expanded", "false"); };
+$("#fade-btn").onclick = (e) => {
+  const f = $("#fade"), b = e.currentTarget.getBoundingClientRect(), a = $("#app").getBoundingClientRect();
+  if (!f.hidden) return closeFade();
+  f.hidden = false;
+  f.style.left = `${Math.min(b.left - a.left, a.width - f.offsetWidth - 16)}px`;
+  f.style.top = `${b.bottom - a.top + 4}px`;
+  e.currentTarget.setAttribute("aria-expanded", "true");
+  $("#s-colour").focus();
+};
+for (const i of $$("#fade input")) {
+  i.oninput = () => {
+    for (const b of $$(".frame[data-id]", stage)) b.classList.toggle("dim", faded(F[b.dataset.id]));
+    $("#fade-btn").classList.toggle("is-set", $$("#fade input").some((x) => Math.abs(x.value) > .08));
+    tick();
+  };
+  i.ondblclick = () => { i.value = 0; i.oninput(); };
+}
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    if (!$("#fade").hidden) { closeFade(); $("#fade-btn").focus(); }
+    else if ($(".image")) location.hash = from;
+    else if (where().n !== "table") location.hash = "#/table";
+  }
+  if ($(".image") && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1); }
+});
+
+/* ------------------------------------------------------------ tips: the accessible name, for everyone, on hover and on keyboard focus */
+let tipTimer = 0;
+const TIPPED = ".ib,[data-tip]";
+function showTip(b, wait) {
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => {
+    const t = $("#tip"), r = b.getBoundingClientRect();
+    t.textContent = b.dataset.tip || b.getAttribute("aria-label");
+    t.hidden = false;
+    const x = b.matches(".frame") ? r.left : r.left + r.width / 2 - t.offsetWidth / 2;
+    t.style.left = `${Math.max(8, Math.min(innerWidth - t.offsetWidth - 8, x))}px`;
+    t.style.top = `${r.bottom + 6 + t.offsetHeight > innerHeight ? r.top - t.offsetHeight - 6 : r.bottom + 6}px`;
+  }, wait);
+}
+const hideTip = () => { clearTimeout(tipTimer); $("#tip").hidden = true; };
+const point = (e) => { const c = e.target.closest?.(".frame[data-clip]") ?? null; if (c !== hover) { hover = c; tick(); } };
+document.addEventListener("pointerover", (e) => { const b = e.target.closest(TIPPED); if (b) showTip(b, 350); else hideTip(); point(e); });
+document.addEventListener("focusin", (e) => { const b = e.target.closest(TIPPED); if (b?.matches(":focus-visible")) showTip(b, 0); else hideTip(); point(e); });
+document.addEventListener("click", hideTip);
+$("#proto").onclick = () => { const d = document.documentElement, dark = d.dataset.theme ? d.dataset.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches; d.dataset.theme = dark ? "light" : "dark"; };
+route();
+</script>
+</body>
+</html>

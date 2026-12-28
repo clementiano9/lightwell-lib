@@ -24,6 +24,12 @@ export function countCall(counter: NetCounter | undefined, stage: string): void 
   counter.byStage[stage] = (counter.byStage[stage] ?? 0) + 1;
 }
 
+// For a call another program makes on our behalf (the claude CLI): the same deny gate and the same count.
+export function netExternal(stage: string, opts: { counter?: NetCounter; env?: Record<string, string | undefined> }): void {
+  if (netDenied(opts.env)) throw new NetDenied();
+  countCall(opts.counter, stage);
+}
+
 export interface NetResponse {
   status: number;
   url: string;

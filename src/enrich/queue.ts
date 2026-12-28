@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { openDb } from "../cache/db.ts";
 import { CliError, EXIT } from "../core/errors.ts";
 import { writeDerived } from "../core/derived.ts";
+import { parseFrameText } from "../core/frame.ts";
+import { cloudChoice, groupCloud, wantsCloud } from "../core/group-cloud.ts";
 import { framesDir, type Paths } from "../core/paths.ts";
 import { ENRICH_VERSION } from "../core/schema.ts";
 import { newCounter, type NetCounter } from "../net/fetch.ts";
@@ -69,6 +71,7 @@ export function findPending(paths: Paths, mode: PendingMode, opts: { version?: n
     return [];
   }
   const out: Pending[] = [];
+  const groups = groupCloud(paths);
   for (const name of names) {
     let raw: string;
     try {
@@ -83,7 +86,15 @@ export function findPending(paths: Paths, mode: PendingMode, opts: { version?: n
     const item: Pending = { file: join(dir, name), rel: `frames/${name}`, captured_at: captured, force: [] };
     const ver = /version: (\d+)/.exec(line)?.[1];
     const statuses = stageStatuses(line);
-    const plan = [...STAGE_ORDER, ...(/^cloud: on$/m.test(head) ? ["cloud"] : [])];
+    let cloud = /^cloud: on$/m.test(head);
+    if (groups.size && end !== -1) {
+      try {
+        cloud = wantsCloud(cloudChoice(groups, parseFrameText(raw).fm));
+      } catch {
+        cloud = false;
+      }
+    }
+    const plan = [...STAGE_ORDER, ...(cloud ? ["cloud"] : [])];
     let pending = ver === undefined || Number(ver) !== version || plan.some((s) => statuses[s] === undefined);
     if (!pending && mode === "missing") {
       pending = Object.values(statuses).some((v) => v.startsWith("error:") || RETRIABLE_SKIP.test(v));

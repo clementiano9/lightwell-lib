@@ -59,7 +59,7 @@ const OTHER = ["fix the failing sql migration in the users table", "why is the b
 const p95 = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.ceil(0.95 * xs.length) - 1)]!;
 
 function once(prompt: string): { ms: number; out: string; code: number } {
-  const input = JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, session_id: "bench", cwd: "/tmp" });
+  const input = JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt, session_id: `bench-${Bun.randomUUIDv7()}`, cwd: "/tmp" });
   const t0 = performance.now();
   const r = Bun.spawnSync([bin, "hook", "claude-prompt"], { env, stdin: new TextEncoder().encode(input), stdout: "pipe", stderr: "pipe" });
   return { ms: performance.now() - t0, out: r.stdout.toString(), code: r.exitCode ?? 1 };

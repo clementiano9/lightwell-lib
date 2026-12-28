@@ -78,6 +78,16 @@ describe("PATCH /api/config/cloud", () => {
     expect(readFileSync(secLog, "utf8")).toContain("delete-generic-password");
   });
 
+  test("the sweep day and the let-go time are saved beside the rest, and only real choices are taken", async () => {
+    const patch = (body: unknown) => td.send("PATCH", "/api/config/library", body);
+    const answer = async (body: unknown): Promise<unknown> => (await patch(body)).json();
+    expect(await answer({ sweep_weekday: 3 })).toEqual({ sweep_weekday: 3, letgo_days: 30 });
+    expect(await answer({ letgo_days: 90 })).toEqual({ sweep_weekday: 3, letgo_days: 90 });
+    const saved = JSON.parse(readFileSync(join(sb.state, "config.json"), "utf8"));
+    expect(saved).toMatchObject({ sweep_weekday: 3, letgo_days: 90, cloud: { enabled: true } });
+    for (const bad of [{ sweep_weekday: 7 }, { sweep_weekday: "3" }, { letgo_days: 8 }, { nope: 1 }]) expect((await patch(bad)).status).toBe(400);
+  });
+
   test("rejects a bad provider, a wrong-typed enabled, and an unknown field", async () => {
     expect((await td.send("PATCH", "/api/config/cloud", { provider: "bedrock" })).status).toBe(400);
     expect((await td.send("PATCH", "/api/config/cloud", { enabled: "yes" })).status).toBe(400);

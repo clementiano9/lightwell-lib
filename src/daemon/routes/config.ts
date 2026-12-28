@@ -1,4 +1,5 @@
 import { saveConfig } from "../../core/config.ts";
+import { RETENTION_CHOICES, retentionDays } from "../../core/letgo.ts";
 import { anthropicApiKey, clearAnthropicApiKey, setAnthropicApiKey } from "../../core/secrets.ts";
 import { fail, json, type Route } from "../http.ts";
 
@@ -46,6 +47,26 @@ export const routes: Route[] = [
       for (const k of Object.keys(b)) if (k !== "trash_original") return fail(400, "bad_request", `unknown field: ${k}`);
       if (typeof b.trash_original !== "boolean") return fail(400, "bad_request", "trash_original must be a boolean");
       return json({ capture: saveConfig(d.paths, { capture: { trash_original: b.trash_original } }).capture });
+    },
+  },
+  {
+    method: "PATCH",
+    pattern: "/api/config/library",
+    handler: async ({ d, body }) => {
+      const b = await body<{ sweep_weekday?: unknown; letgo_days?: unknown }>();
+      for (const k of Object.keys(b)) if (k !== "sweep_weekday" && k !== "letgo_days") return fail(400, "bad_request", `unknown field: ${k}`);
+      const patch: { sweep_weekday?: number; letgo_days?: number } = {};
+      if (b.sweep_weekday !== undefined) {
+        const day = b.sweep_weekday;
+        if (typeof day !== "number" || !Number.isInteger(day) || day < 0 || day > 6) return fail(400, "bad_request", "sweep_weekday must be 0 to 6, 0 for Sunday");
+        patch.sweep_weekday = day;
+      }
+      if (b.letgo_days !== undefined) {
+        if (!(RETENTION_CHOICES as readonly unknown[]).includes(b.letgo_days)) return fail(400, "bad_request", "letgo_days must be 7, 30 or 90");
+        patch.letgo_days = b.letgo_days as number;
+      }
+      const config = saveConfig(d.paths, patch);
+      return json({ sweep_weekday: config.sweep_weekday, letgo_days: retentionDays(d.paths) });
     },
   },
 ];

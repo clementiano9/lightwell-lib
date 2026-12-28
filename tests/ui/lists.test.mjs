@@ -88,12 +88,11 @@ describe("selectable list items and side borders", () => {
     assert.deepEqual(bad, []);
   });
 
-  test("Sheets: the heading, the day label and every item's two lines share one left edge, and the selection hangs into the gutter", async () => {
+  test("Sheets: the wordmark, the day label and every item's two lines share one left edge, and the selection hangs into the gutter", async () => {
     for (const width of [1280, 390]) {
       const { page, context } = await openApp(browser, app, { viewport: { width, height: width === 390 ? 844 : 900 }, hash: `#/sheets/${sheetId}` });
       await page.waitForSelector("[data-sheet] .entry");
-      const heading = await textLeft(page, ".sheets-view .page-title");
-      const sub = await textLeft(page, ".sheets-view .page-sub");
+      const heading = await textLeft(page, ".wordmark");
       const day = await textLeft(page, ".sheet-day");
       const lefts = await page.locator(".sheet-list .pick").evaluateAll((items) =>
         items.map((a) => {
@@ -111,7 +110,7 @@ describe("selectable list items and side borders", () => {
         assert.ok(Math.abs(l.task - heading) <= 1, `${width}: task at ${l.task}, heading at ${heading}`);
         assert.ok(Math.abs(l.box - (heading - 12)) <= 1, `${width}: the fill starts 12px out, at ${l.box}`);
       }
-      assert.ok(Math.abs(day - heading) <= 1 && Math.abs(sub - heading) <= 1, `${width}: day ${day}, sub ${sub}, heading ${heading}`);
+      assert.ok(Math.abs(day - heading) <= 1, `${width}: day ${day}, heading ${heading}`);
       await context.close();
     }
   });
@@ -131,7 +130,7 @@ describe("selectable list items and side borders", () => {
     await context.close();
   });
 
-  test("selection is the quiet fill and ink type, the same on Sheets and Settings, with no bar, border or shadow", async () => {
+  test("selection is the quiet fill and ink type, the same in the Sheets list and the Settings choices, with no bar, border or shadow", async () => {
     const { page, context } = await openApp(browser, app, { hash: `#/sheets/${sheetId}` });
     await page.waitForSelector("[data-sheet] .entry");
     const read = (e) => {
@@ -164,61 +163,59 @@ describe("selectable list items and side borders", () => {
     assert.equal(hover.color, tokens.ink);
     await page.mouse.move(900, 700);
 
-    await go(page, "#/settings/library");
-    await page.waitForSelector(".settings-nav .pick");
-    const setSel = await page.locator(".settings-nav .pick[aria-current=page]").evaluate(read);
-    const setRest = await page.locator(".settings-nav .pick:not([aria-current])").first().evaluate(read);
-    assert.deepEqual(setSel, sheetsSel, "Settings marks its selection exactly as Sheets does");
-    assert.deepEqual(setRest, sheetsRest);
-    await page.locator(".settings-nav .pick:not([aria-current])").first().hover();
-    assert.deepEqual(await page.locator(".settings-nav .pick:not([aria-current])").first().evaluate(read), hover);
+    await go(page, "#/settings/about");
+    await page.waitForSelector("[data-choice=seg-Theme]");
+    const setSel = await page.locator("[data-choice=seg-Theme] input:checked + span").evaluate(read);
+    const setRest = await page.locator("[data-choice=seg-Theme] input:not(:checked) + span").first().evaluate(read);
+    for (const k of ["bg", "color", "radius", "shadow", "borders"]) assert.equal(setSel[k], sheetsSel[k], `Settings marks its choice as Sheets marks its selection: ${k}`);
+    assert.equal(setRest.bg, "rgba(0, 0, 0, 0)");
+    assert.notEqual(setRest.color, setSel.color);
+    assert.equal(setRest.weight, setSel.weight, "choosing does not move the words");
     await context.close();
   });
 
-  test("Settings: the title and the navigation share one left edge, in the wide and the narrow layout", async () => {
+  test("Settings: section names share one left edge, names another, and values a third, in both layouts", async () => {
     for (const width of [1280, 390]) {
       const { page, context } = await openApp(browser, app, { viewport: { width, height: width === 390 ? 844 : 900 }, hash: "#/settings/library" });
-      await page.waitForSelector(".settings-nav .pick");
-      const title = await textLeft(page, ".settings-view .page-title");
-      const items = await page.locator(".settings-nav .pick").evaluateAll((els) =>
-        els.map((a) => {
-          const r = document.createRange();
-          r.selectNodeContents(a);
-          return r.getClientRects()[0].left;
-        }),
-      );
-      assert.ok(Math.abs(items[0] - title) <= 1, `${width}: first item ${items[0]}, title ${title}`);
-      if (width === 1280) for (const x of items) assert.ok(Math.abs(x - title) <= 1, `${width}: ${x} vs ${title}`);
+      await page.waitForSelector(".setting");
+      const lefts = (sel) =>
+        page.locator(sel).evaluateAll((els) =>
+          els.map((e) => {
+            const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+            let n = w.nextNode();
+            while (n && !n.textContent.trim()) n = w.nextNode();
+            const r = document.createRange();
+            r.selectNodeContents(n);
+            return r.getClientRects()[0].left;
+          }),
+        );
+      for (const [sel, least] of [[".settings-section > .ledge-name", 5], [".setting-title", 12], [".setting-value", 12]]) {
+        const x = await lefts(sel);
+        assert.ok(x.length >= least, `${sel}: ${x.length}`);
+        assert.ok(x.every((v) => Math.abs(v - x[0]) <= 1), `${width} ${sel}: ${x}`);
+      }
       await context.close();
     }
   });
 
-  test("Settings: the first nav item's text is on the first body line, and every list item is a 44 px target at 1280 and 390", async () => {
+  test("Settings: each value sits on its name's line, and every choice is a 40 px target", async () => {
     for (const width of [1280, 390]) {
-      const { page, context } = await openApp(browser, app, { viewport: { width, height: width === 390 ? 844 : 900 }, hash: "#/settings/library" });
-      await page.waitForSelector(".settings-body .setting");
+      const { page, context } = await openApp(browser, app, { viewport: { width, height: width === 390 ? 844 : 900 }, hash: "#/settings/about" });
+      await page.waitForSelector("[data-choice=seg-Theme]");
       await page.waitForTimeout(300);
-      if (width === 1280) {
-        const body = await baselineOf(page, ".settings-body .setting p");
-        const nav = await baselineOf(page, ".settings-nav .pick");
-        assert.ok(Math.abs(body - nav) <= 1, `first nav baseline ${nav}, first body line ${body}`);
-      }
-      const heights = await page.locator(".settings-nav .pick").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-      assert.ok(heights.length === 6 && heights.every((h) => h >= 44), `${width}: settings items ${heights}`);
+      const off = await page.evaluate(() => [...document.querySelectorAll("[data-section=about] .setting:not(.is-checks), [data-section=library] .setting:first-child")].map((r) => {
+        const mid = (e) => (e.getBoundingClientRect().top + e.getBoundingClientRect().bottom) / 2;
+        return Math.abs(mid(r.querySelector(".setting-title")) - mid(r.querySelector(".setting-value")));
+      }));
+      assert.ok(off.length >= 5 && off.every((d) => d <= 1.5), `${width}: ${off}`);
+      const heights = await page.locator(".settings-view .seg-opt input").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+      assert.ok(heights.length >= 12 && heights.every((h) => h >= 40), `${width}: ${heights}`);
       await go(page, `#/sheets/${sheetId}`);
       await page.waitForSelector(".sheet-list .pick");
       const sheetHeights = await page.locator(".sheet-list .pick").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
       assert.ok(sheetHeights.length >= 3 && sheetHeights.every((h) => h >= 44), `${width}: sheet items ${sheetHeights}`);
       await context.close();
     }
-  });
-
-  test("Sheets: the heading sits 4 px above its sub line, from the scale", async () => {
-    const { page, context } = await openApp(browser, app, { hash: `#/sheets/${sheetId}` });
-    await page.waitForSelector("[data-sheet] .entry");
-    const gap = await page.evaluate(() => document.querySelector(".sheets-view .page-sub").getBoundingClientRect().top - document.querySelector(".sheets-view .page-title").getBoundingClientRect().bottom);
-    assert.equal(gap, 4);
-    await context.close();
   });
 
   test("the spacing of the lists comes from the scale: padding, gaps and the day label's margins", async () => {
@@ -238,13 +235,6 @@ describe("selectable list items and side borders", () => {
       return a.slice(1).map((r, i) => r.top - a[i].bottom);
     });
     assert.ok(gap.length >= 2 && gap.every((g) => g === 4), `${gap}`);
-    await go(page, "#/settings/library");
-    await page.waitForSelector(".settings-nav .pick");
-    const rows = await page.evaluate(() => {
-      const a = [...document.querySelectorAll(".settings-nav .pick")].map((e) => e.getBoundingClientRect());
-      return a.slice(1).map((r, i) => r.top - a[i].bottom);
-    });
-    assert.ok(rows.every((g) => g === 4), `${rows}`);
     await context.close();
   });
 
@@ -255,8 +245,8 @@ describe("selectable list items and side borders", () => {
       await page.locator(".sheet-list .pick:not([aria-current])").first().focus();
       const sheets = serious(await axeRun(page));
       await go(page, "#/settings/privacy");
-      await page.waitForSelector(".settings-nav .pick");
-      await page.locator(".settings-nav .pick").nth(2).focus();
+      await page.waitForSelector("[data-section=privacy] input");
+      await page.locator("[data-section=privacy] input:checked").focus();
       const settings = serious(await axeRun(page));
       assert.deepEqual({ sheets, settings }, { sheets: [], settings: [] });
       await context.close();

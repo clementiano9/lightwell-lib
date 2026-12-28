@@ -21,6 +21,8 @@ export interface Integration {
   detail: string;
   // Whether the harness itself looks present on this Mac (a PATH lookup or an app bundle; nothing is run).
   cli_found: boolean | null;
+  // Claude Code only: whether the opt-in per-prompt hook is installed. It is not needed for a complete install.
+  every_prompt?: boolean;
   project?: string;
 }
 
@@ -143,9 +145,10 @@ export function integrationStatuses(paths: Paths, opts: { home?: string; env?: R
 
   const c = claudeTargets(home, env, explicitHome);
   const settings = json(c.settings);
-  out.push(
-    judge("claude", { hooks: hasHook(settings, "UserPromptSubmit", " hook claude-prompt") && hasHook(settings, "SessionStart", " hook claude-session"), skill: hasSkill(c.skillsDir), mcp: hasMcp(json(c.claudeJson)), "instructions block": hasBlock(c.claudeMd, MD_MARKERS.start) }, verified, found("claude"), ""),
-  );
+  const claude = judge("claude", { hooks: hasHook(settings, "SessionStart", " hook claude-session"), skill: hasSkill(c.skillsDir), mcp: hasMcp(json(c.claudeJson)), "instructions block": hasBlock(c.claudeMd, MD_MARKERS.start) }, verified, found("claude"), "");
+  claude.every_prompt = hasHook(settings, "UserPromptSubmit", " hook claude-prompt");
+  if (claude.status !== "not found") claude.detail += `; every-prompt mode ${claude.every_prompt ? "on" : "off"}`;
+  out.push(claude);
 
   const x = codexTargets(home, env, explicitHome);
   const codexHooks = json(x.hooks);

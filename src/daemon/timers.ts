@@ -104,6 +104,29 @@ export async function retryStuckFrames(d: Daemon): Promise<{ tried: number; reco
   return out;
 }
 
+const backfills = new WeakMap<Daemon, Promise<void>>();
+const stoppedDaemons = new WeakSet<Daemon>();
+
+// One backfill at a time; it picks up where an earlier one stopped because it only looks for what is missing.
+export function runBackfill(d: Daemon): Promise<void> {
+  const running = backfills.get(d);
+  if (running) return running;
+  const e = d.enricher;
+  if (!e?.backfill || stoppedDaemons.has(d)) return Promise.resolve();
+  const p = e
+    .backfill(d.paths, d.db, { stopped: () => stoppedDaemons.has(d) })
+    .then((n) => void (n && d.log(`vectors: ${n} restored`)))
+    .catch((err) => d.log(`vector backfill failed: ${(err as Error).message}`))
+    .finally(() => void backfills.delete(d));
+  backfills.set(d, p);
+  return p;
+}
+
+export async function backfillIdle(d: Daemon): Promise<void> {
+  stoppedDaemons.add(d);
+  await backfills.get(d);
+}
+
 const firstCutAt = new WeakMap<Daemon, number>();
 
 // A library seeded between midnight and 03:00 would open on a near-empty Table until the nightly job ran. When enrichment has
@@ -155,6 +178,7 @@ export async function runNightly(d: Daemon, force = false): Promise<NightlyRepor
       d.log(`nightly retry failed: ${(err as Error).message}`);
     }
     d.syncIfStale(0);
+    await runBackfill(d);
     const purged = purgeLetGo(d.paths, now);
     const cut = cutStrips(d.db, d.paths, now);
     d.syncIfStale(0);
@@ -185,5 +209,7 @@ export function startTimers(d: Daemon, opts: { retryMs?: number } = {}): Array<R
   });
   timers.push(setInterval(nightly, 10 * 60 * 1000));
   setTimeout(nightly, 5000).unref();
+  // A rebuilt cache has no vectors, so every start looks for missing ones.
+  setTimeout(() => void runBackfill(d), 8000).unref();
   return timers;
 }

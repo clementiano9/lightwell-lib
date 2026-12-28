@@ -16,6 +16,7 @@ import { VERSION } from "../version.ts";
 import { checkRequest, cookieValueFor, TokenStore } from "./auth.ts";
 import type { Daemon, QueueStatus } from "./context.ts";
 import { defaultEnricher } from "./enricher.ts";
+import { backfillIdle } from "./timers.ts";
 import { gatePage, wantsPage } from "./gate-page.ts";
 import { daemonFile, detectSupervisor, pidAlive, readDaemonInfo, type DaemonInfo, type Supervisor } from "./info.ts";
 import { errorResponse, HttpError, json, readJson, toHttpError, type Route, type RouteCtx } from "./http.ts";
@@ -313,6 +314,7 @@ export async function startDaemon(opts: StartOptions): Promise<DaemonHandle> {
       d.wakeWorker();
     },
     wakeWorker: () => holder.worker?.wake(),
+    queueFrames: (rels) => holder.worker?.queue(rels),
     queueStatus,
     idempotency,
   };
@@ -349,6 +351,7 @@ export async function startDaemon(opts: StartOptions): Promise<DaemonHandle> {
       holder.worker?.stop();
       embedServer.close();
       await holder.worker?.idle();
+      await backfillIdle(d);
       await server!.stop(true);
       try {
         db.close();

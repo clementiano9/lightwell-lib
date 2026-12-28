@@ -3,58 +3,62 @@ import { announce, clear, h, icon, say } from "../dom.js";
 import { applyAnswer, remember } from "../store.js";
 import { doctor } from "../views/doctor-cache.js";
 
-// PRD 5.10 stage 10 / clip-patch.ts applyClipPatch: the owner can only set cloud on<->off here; `sent` and
-// `returned` are daemon-owned and shown as status only, never a position this toggle can be clicked into.
-export function cloudBlock(f, { onChange } = {}) {
-  let cur = f;
-  // Unknown until doctor() answers; app.js warms that cache 1.5s after the app shell loads, so in practice
-  // this resolves before the owner reaches a second frame and the status line below rarely has to redraw.
-  let globalOn = null;
-  const btn = h("button", { type: "button", class: "quiet toggle" });
-  const status = h("span", { class: "chemistry", dataset: { cloudMark: "" } });
-  const wrap = h("div", { class: "cloud-row" }, [btn, status]);
+// What left this Mac (DR-13). `sent` and `returned` are the daemon's; the owner only switches on and off.
+export function cloudState(f, { enabled, groups }) {
+  // A failed answer still means the picture may have left.
+  if (f.cloud === "sent" || f.cloud === "returned" || /^(ok$|error:)/.test(f.enrich?.stages?.cloud ?? "")) return "sent";
+  if (!f.urls?.thumb) return f.cloud === "on" ? "waits" : "local";
+  const mine = (f.strips ?? []).map((s) => groups.find((g) => g.slug === s)?.cloud);
+  if (!enabled || mine.includes("off")) return f.cloud === "on" ? "waits" : "local";
+  if (f.cloud === "on") return "goes";
+  if (!mine.includes("on")) return "local";
+  return f.cloud_by === "owner" ? "held" : "goes";
+}
 
-  const statusFor = (state) => {
-    if (state === "sent") return [null, "sent out for processing"];
-    if (state === "returned") return [null, "tags came back from the cloud model"];
-    if (state === "on" && globalOn === false) return [null, "waits here: the cloud model is off in Settings"];
-    return [icon("local"), "processed on this Mac"];
-  };
+// The members that leave this Mac when `slug` is set to always. A failed call is tried again, so it counts.
+export function wouldGo(members, groups, slug) {
+  const as = groups.map((g) => (g.slug === slug ? { ...g, cloud: "on" } : g));
+  return members.filter((f) => cloudState({ ...f, enrich: null }, { enabled: true, groups: as }) === "goes" && f.enrich?.stages?.cloud !== "ok").length;
+}
 
+export const claudeOn = () => doctor().then((d) => Boolean(d.config?.cloud?.enabled));
+
+export const sentMark = (text) => h("p", { class: "sent", dataset: { cloudMark: "" } }, [icon("sent"), text]);
+
+const LINE = { sent: "sent, for tags", goes: "waiting to go", waits: "not sent, off in Settings or in a group", local: "not sent", held: "stopped for this picture" };
+
+// The mark for the page and the row for its details. Both follow one state, so they cannot disagree.
+export function claudeParts(f, groups, { onChange } = {}) {
+  let enabled = null;
+  const mark = h("div", { class: "sent-slot", hidden: true });
+  const row = h("span", { class: "cloud-row" });
   const draw = () => {
-    const on = cur.cloud !== "off" && !!cur.cloud;
-    btn.setAttribute("aria-pressed", String(on));
-    clear(btn);
-    // The visible label is the accessible name (WCAG 2.5.3): no aria-label override that would replace it for
-    // a voice-control or screen-reader user who read "cloud: off" and expects that to be the control's name.
-    btn.append(on ? "cloud: on" : "cloud: off");
-    btn.title = "Sends this frame's image, tags and summary to the cloud model for better tags.";
-    clear(status);
-    const [ic, text] = statusFor(cur.cloud ?? "off");
-    if (ic) status.append(ic);
-    status.append(text);
+    const known = enabled !== null;
+    const state = cloudState(f, { enabled: enabled ?? false, groups });
+    clear(mark);
+    mark.hidden = state !== "sent" && state !== "goes";
+    if (!mark.hidden) mark.append(sentMark(state === "sent" ? "sent to Claude" : "goes to Claude"));
+    clear(row);
+    row.append(h("span", { dataset: { cloudState: state } }, known || state === "sent" ? LINE[state] : ""));
+    if (state === "sent") return;
+    const on = state === "goes" || state === "waits";
+    row.append(" ", h("button", { type: "button", class: "link toggle", "aria-label": on ? "stop sending to Claude" : "send to Claude", onclick: () => flip(on) }, on ? "stop" : "send"));
   };
-  draw();
-  doctor()
-    .then((d) => {
-      globalOn = !!d.config?.cloud?.enabled;
-      draw();
-    })
-    .catch(() => {});
-
-  btn.addEventListener("click", async () => {
-    const on = cur.cloud !== "off" && !!cur.cloud;
+  async function flip(on) {
     try {
-      const updated = await patch(`/api/clips/${encodeURIComponent(cur.uid)}`, { cloud: on ? "off" : "on" });
-      cur = applyAnswer({ ...cur }, updated);
-      remember(cur);
+      remember(applyAnswer(f, await patch(`/api/clips/${encodeURIComponent(f.uid)}`, { cloud: on ? "off" : "on" })));
       draw();
-      onChange?.(cur);
-      announce(on ? "Cloud tagging off for this frame." : globalOn === false ? "Cloud tagging on for this frame, waiting on the Settings switch." : "Cloud tagging on for this frame.");
+      row.querySelector("button")?.focus();
+      onChange?.(f);
+      announce(on ? "Not going to Claude." : enabled ? "Going to Claude." : "On for this one. Claude is off in Settings.");
     } catch (e) {
       say(e.message, { assertive: true });
     }
+  }
+  draw();
+  claudeOn().then((v) => {
+    enabled = v;
+    draw();
   });
-
-  return wrap;
+  return { mark, row };
 }

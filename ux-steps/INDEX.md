@@ -15,5 +15,8 @@ Run mode: Steps 1 to 3 via web research, Steps 4 to 8 standard design, Step 9 (P
 | Step 7 | `step-7-visual.md`, `UX-DESIGN-SYSTEM.md`, `design-tokens.css`, `step-7a-specimen.html` | ☑ seeded; gate 2 fixes applied (gate-2-fixes.md) |
 | Step 8 | `step-8-evaluation.md` | ☑ run on the real build; iteration plan applied |
 | Step 9 | `../PRD.md`, `../IMPLEMENTATION_PLAN.md`, `../BUILD_LOG.md` | ☑ M0 to M7 built; gates A, B, C green; final regression done |
+| M8, 2026-12-25 | dated sections in `step-5-ia.md`, `step-6-wireframes.md`, `step-7-visual.md`, `UX-DESIGN-SYSTEM.md`, `step-8-evaluation.md`; mock `step-6c-m8-mock.html` with `m8-mock/`; pictures `verification/m8-before-*`, `verification/m8-after-*` | ☑ designed and built in `app/`; tests in `tests/ui` |
+
+Where an M8 section and an earlier line differ, the M8 section holds.
 
 Open: owner taste review and the owner-run install steps in `../OWNER_STEPS.md`.

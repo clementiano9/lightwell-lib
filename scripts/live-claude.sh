@@ -1,5 +1,5 @@
 #!/bin/bash
-# M4-T7: installs Lightwell into Claude Code for real, asks a design question, checks that the hook ran, that the model saw
+# M4-T7: installs Lightwell into Claude Code for real (with the opt-in per-prompt hook), asks a design question, checks that the hook ran, that the model saw
 # the sheet, that the owner would see the stamp, and that the MCP server connects; then uninstalls and proves that
 # settings.json and the MCP list are as they were.
 #
@@ -70,7 +70,7 @@ trap finish_restore EXIT
 
 # 2. a library for the model to draw from, and the install
 (cd "$ROOT" && bun scripts/make-demo-library.ts --n 60 >/dev/null) || { echo "live: could not build the demo library"; exit 1; }
-"$TASTE" install claude ${HOME_ARG[@]+"${HOME_ARG[@]}"} --json > "$LW_SANDBOX/install.json" || { echo "live: install failed"; exit 1; }
+"$TASTE" install claude --every-prompt ${HOME_ARG[@]+"${HOME_ARG[@]}"} --json > "$LW_SANDBOX/install.json" || { echo "live: install failed"; exit 1; }
 INSTALLED=1
 
 # 3. ask

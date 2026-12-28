@@ -9,7 +9,7 @@ export const SEMANTIC = {
   // How many nearest exemplars on each side are averaged.
   k: 5,
   // The prompt must be this much closer to the design side. Measured on tests/fixtures/gate-second-stage.jsonl.
-  margin: 0.1,
+  margin: 0.125,
   // Shorter prompts give a sentence vector too thin to compare.
   minWords: 5,
 } as const;

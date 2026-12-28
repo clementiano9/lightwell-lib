@@ -1,4 +1,4 @@
-import { DESIGN_FAMILY, DESIGN_PHRASES, ENGINEERING_AFTER, ENGINEERING_BEFORE, STRONG_TERMS, WEAK_TERMS } from "./lexicon.ts";
+import { DESIGN_FAMILY, DESIGN_PHRASES, DESIGN_VERBS, ENGINEERING_AFTER, ENGINEERING_BEFORE, ENGINEERING_CONTEXT, NOT_DESIGN_COMPOUNDS, STRONG_TERMS, VISUAL_THINGS, WEAK_TERMS } from "./lexicon.ts";
 
 export interface GateResult {
   fires: boolean;
@@ -42,14 +42,16 @@ function engineeringDesign(words: readonly string[], i: number): boolean {
 
 // `#taste` always fires and `#notaste` never does. Otherwise a strong design word fires alone, a phrase like
 // "make it look" fires, and weak words fire only as two different ones. Code, links, paths and attachment markers are ignored.
+// A prompt that talks about errors, tests, logs or the repository fires only when it also asks to design something.
 export function gate(prompt: string): GateResult {
   prompt = prompt.slice(0, MAX_CHARS);
   const fenced = stripFences(prompt);
   if (/(^|[^\w])#notaste\b/i.test(fenced)) return { fires: false, reason: "suppressed" };
   if (/(^|[^\w])#taste\b/i.test(fenced)) return { fires: true, reason: "forced" };
 
-  const text = window(ownWords(prompt).toLowerCase());
+  const text = NOT_DESIGN_COMPOUNDS.reduce((t, re) => t.replace(re, " "), window(ownWords(prompt).toLowerCase()));
   const words = text.match(/[\p{L}\p{N}]+/gu) ?? [];
+  if (words.some((w) => ENGINEERING_CONTEXT.has(w)) && !words.some((w, i) => VISUAL_THINGS.has(w) || (DESIGN_VERBS.has(w) && !engineeringDesign(words, i)))) return { fires: false, reason: "none" };
   // A pasted screenshot is a weak signal by itself: "[Image #2] this is how it looks".
   const weak = new Set<string>(/\[(?:image|screenshot)\b/i.test(stripFences(prompt)) ? ["image"] : []);
   for (let i = 0; i < words.length; i++) {

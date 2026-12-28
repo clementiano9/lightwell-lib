@@ -32,6 +32,8 @@ export interface Daemon {
   // A frame or strip changed: rebuild INDEX.md and PATCH.md soon and give the worker a look.
   onLibraryChanged(): void;
   wakeWorker(): void;
+  // Develops these frames again soon, such as members of a group whose cloud switch was just turned on.
+  queueFrames(rels: readonly string[]): void;
   queueStatus(): QueueStatus;
   idempotency: Map<string, { at: number; status: number; body: unknown }>;
 }

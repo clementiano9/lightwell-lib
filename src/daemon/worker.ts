@@ -19,6 +19,7 @@ interface Attempt {
 
 export interface Worker {
   wake(): void;
+  queue(rels: readonly string[]): void;
   pending(): number;
   idle(): Promise<void>;
   stop(): void;
@@ -142,6 +143,14 @@ export function createWorker(d: Daemon): Worker {
 
   return {
     wake,
+    queue(rels) {
+      if (!rels.length || !d.enricher) return;
+      for (const rel of rels) {
+        attempts.delete(rel);
+        extra.add(rel);
+      }
+      wake();
+    },
     pending: () => {
       const now = Date.now();
       return candidates().filter((rel) => due(rel, now)).length;

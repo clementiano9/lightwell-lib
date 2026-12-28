@@ -17,7 +17,7 @@ export function noteEditor(f, { label = "Note", placeholder = "add a line" } = {
     try {
       const next = await patch(`/api/clips/${encodeURIComponent(f.uid)}`, { note: value || null });
       saved = next.note ?? "";
-      remember(applyAnswer({ ...f }, next));
+      remember(applyAnswer(f, next));
     } catch (e) {
       say(e.message, { assertive: true });
     }

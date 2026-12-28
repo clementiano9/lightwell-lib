@@ -1,4 +1,5 @@
 import { readStrip } from "../../core/edit.ts";
+import type { Daemon } from "../context.ts";
 import { createStrip, listStripInfos, setMembers, stripInfo, updateStrip, type StripEdit } from "../../core/strips.ts";
 import { fail, json, type Route } from "../http.ts";
 
@@ -22,6 +23,10 @@ function editFrom(b: Body): StripEdit {
     if (b.fixer !== null && typeof b.fixer !== "string") return fail(400, "bad_request", "fixer must be a string or null");
     edit.fixer = b.fixer as string | null;
   }
+  if (b.cloud !== undefined) {
+    if (b.cloud !== null && b.cloud !== "on" && b.cloud !== "off") return fail(400, "bad_request", "cloud must be on, off or null");
+    edit.cloud = b.cloud as "on" | "off" | null;
+  }
   if (b.intro !== undefined) {
     if (typeof b.intro !== "string") return fail(400, "bad_request", "intro must be a string");
     edit.intro = b.intro;
@@ -33,6 +38,11 @@ function membersFrom(b: Body): string[] | undefined {
   if (b.members === undefined) return undefined;
   if (!Array.isArray(b.members) || !b.members.every((m) => typeof m === "string")) return fail(400, "bad_request", "members must be a list of frame uids");
   return b.members as string[];
+}
+
+function queueMembers(d: Daemon, slug: string): void {
+  const rows = d.db.query("SELECT path FROM frames WHERE EXISTS (SELECT 1 FROM json_each(frames.strips) WHERE value = ?)").all(slug) as Array<{ path: string }>;
+  d.queueFrames(rows.map((r) => r.path));
 }
 
 export const routes: Route[] = [
@@ -64,6 +74,7 @@ export const routes: Route[] = [
       }
       d.syncIfStale(0);
       d.onLibraryChanged();
+      if (info.cloud === "on") queueMembers(d, info.slug);
       return json(info, 201);
     },
   },
@@ -80,6 +91,7 @@ export const routes: Route[] = [
       }
       d.syncIfStale(0);
       d.onLibraryChanged();
+      if (info.cloud === "on") queueMembers(d, info.slug);
       return json(info);
     },
   },

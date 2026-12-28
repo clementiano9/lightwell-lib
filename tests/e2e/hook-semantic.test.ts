@@ -69,12 +69,11 @@ describe.skipIf(!hasVision)("the second gate stage, through the daemon", () => {
     expect(readEvents(pathsOf(sb)).some((e) => e.e === "digest" && e.gated === true && e.injected === true)).toBe(true);
   }, 60_000);
 
-  test("when nothing is close the stamp says so, and taste why names the way it fired", async () => {
+  test("when nothing is close the hook is silent, and taste why names the way it fired", async () => {
     warmFrames();
     dm = await startDaemonProcess(sb, withVision);
     await gateAnswers(dm, POP);
-    const out = (await hook(prompt(POP), { TASTE_PORT: String(dm.port) })).json<any>();
-    expect(out.systemMessage).toBe("Lightwell: no close references, run `taste why`");
+    expect((await hook(prompt(POP), { TASTE_PORT: String(dm.port) })).stdout).toBe("");
     expect(readDecision(pathsOf(sb))).toMatchObject({ fired: true, reason: "semantic" });
     expect((await taste(sb, ["why"])).stdout).toContain("Fired on     worded like design work");
   }, 60_000);

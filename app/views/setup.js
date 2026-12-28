@@ -1,8 +1,9 @@
 import { doctor } from "./doctor-cache.js";
 import { backControl } from "../components/back.js";
-import { copyText, h, icon, say } from "../dom.js";
+import { copyText, h, icon, iconButton, say } from "../dom.js";
 import { showPath } from "../fmt.js";
 import { hashFor } from "../router.js";
+import { checks } from "./settings.js";
 
 const STEPS = [
   ["folder", "folder"],
@@ -12,27 +13,14 @@ const STEPS = [
   ["done", "done"],
 ];
 
-const cmd = (text) => h("button", { type: "button", class: "cmd", onclick: () => copyText(text).then(() => say("Copied.", { ms: 1400 })), "aria-label": `copy: ${text}` }, text);
-
+const WAYS = [["part of the screen", "⌃⌘K, then drag"], ["a web page", "the Lightwell button in Chrome"], ["a file", "drop it on the menu bar icon"], ["from the terminal", "taste add <file or link>"]];
 const TOOLS = [["claude", "Claude Code"], ["codex", "Codex"], ["gemini", "Gemini CLI"], ["cursor", "Cursor"]];
 const TOOL_STATE = { installed: "connected", "installed-unverified": "connected", partial: "partly connected" };
 
 function toolStatus(doc) {
   const by = new Map((doc.integrations ?? []).map((i) => [i.harness, i.status]));
-  return h("ul", { class: "ways", role: "list", dataset: { tools: "" } }, TOOLS.map(([k, name]) =>
-    h("li", { dataset: { tool: k } }, [h("span", { class: "way-key" }, name), ` ${TOOL_STATE[by.get(k)] ?? "not connected"}`]),
-  ));
-}
-
-function checkList(doc) {
-  const rows = [
-    ["library", doc.library?.exists ? "ok" : "look", doc.library?.exists ? "writable; files are the source of truth" : "missing"],
-    ["daemon", doc.daemon?.running ? "ok" : "look", doc.daemon?.running ? "running" : "not running"],
-    ["helper", doc.tools?.["lightwell-vision"]?.status === "ok" ? "ok" : "look", doc.tools?.["lightwell-vision"]?.status === "ok" ? "Vision, Speech and NaturalLanguage are available" : "not installed; frames develop with less"],
-    ["index", doc.index_md === "ok" ? "ok" : "look", doc.index_md === "ok" ? "in step with the files" : String(doc.index_md)],
-  ];
-  return h("ul", { class: "checks", role: "list", dataset: { doctor: "" } }, rows.map(([label, status, text]) =>
-    h("li", { class: `check ${status}` }, [h("span", { class: "check-label" }, label), h("span", { class: "check-status" }, status), h("span", { class: "check-text" }, text)]),
+  return h("ul", { class: "ways tools", role: "list", dataset: { tools: "" } }, TOOLS.map(([k, name]) =>
+    h("li", { dataset: { tool: k } }, [h("span", { class: "way-key" }, name), h("span", {}, TOOL_STATE[by.get(k)] ?? "not connected")]),
   ));
 }
 
@@ -56,45 +44,36 @@ export async function render({ id }) {
     body.append(
       title("Everything I keep lives in one folder I own."),
       h("p", { class: "path-line", dataset: { path: "" } }, showPath(doc.paths.library)),
-      h("p", { class: "note" }, "Frames are files. The chemistry runs here, on this Mac."),
-      checkList(doc),
+      checks(doc, { notes: false }), // only what stops Lightwell from working; the rest is in Settings
     );
   } else if (step === "first-keep") {
     body.append(
       title("Keep something and it lands here."),
-      h("p", { class: "note" }, "The first one shows up on the table as a matte frame, then gets its colour."),
-      h("ul", { class: "ways", role: "list" }, [
-        h("li", {}, [h("span", { class: "way-key" }, "taste add <link or file>"), " in a terminal"]),
-        h("li", {}, "drop a file or a link anywhere on the table"),
-        h("li", {}, [h("span", { class: "way-key" }, "⌃⌘K"), " and the Chrome button, once they are installed"]),
-      ]),
+      h("ul", { class: "ways keep-ways", role: "list" }, WAYS.map(([what, how]) => h("li", {}, [h("span", { class: "way-key" }, what), h("span", {}, how)]))),
     );
   } else if (step === "ai-tools") {
     body.append(
-      title("AI tools are connected in the Lightwell checklist."),
-      h("p", { class: "note" }, "It shows the files first, and nothing is written until you agree."),
+      title(doc.integrations?.some((i) => i.harness === "claude" && i.every_prompt) ? "Claude gets references on every design prompt." : "Claude asks for references when it needs them."),
       toolStatus(doc),
-      h("p", {}, h("a", { href: "lightwell://setup", dataset: { act: "open-checklist" } }, "Open the checklist")),
+      h("p", {}, h("a", { href: "lightwell://setup", dataset: { act: "open-checklist" } }, "open the checklist")),
     );
   } else if (step === "bring-in") {
     body.append(
       title("A folder I already keep can come in."),
-      h("p", { class: "note" }, "The originals stay where they are."),
-      h("p", {}, cmd("taste import <folder> --from folder")),
+      h("p", { class: "setup-cmd" }, [h("span", { class: "path-line" }, "taste import <folder> --from folder"), iconButton("copy", "Copy the import command", () => copyText("taste import <folder> --from folder").then(() => say("Copied.", { ms: 1400 })), { class: "s" })]),
     );
   } else {
     body.append(
       title("The table is set."),
-      h("p", { class: "note" }, "If something stops working: taste doctor."),
-      h("p", {}, h("a", { href: "#/table", dataset: { act: "to-table" } }, "go to the table")),
+      h("p", {}, h("a", { href: "#/table", dataset: { act: "to-table" } }, "table")),
     );
   }
 
   body.append(
     h("p", { class: "setup-nav" }, [
-      prev ? backControl("back", hashFor.setup(prev)) : null,
-      next ? h("a", { href: hashFor.setup(next), class: "quiet", dataset: { act: "next" } }, ["next", icon("next")]) : null,
-      next ? h("a", { href: "#/table", class: "quiet" }, "skip setup") : null,
+      prev ? backControl("back", hashFor.setup(prev), "Back a step") : null,
+      next ? h("a", { href: hashFor.setup(next), class: "word", dataset: { act: "next" } }, ["next", icon("next")]) : null,
+      next ? h("a", { href: "#/table", class: "word" }, "skip") : null,
     ]),
   );
   root.append(body);

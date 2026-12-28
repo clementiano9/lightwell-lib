@@ -37,7 +37,7 @@ export function parseSearchArgs(raw: unknown): SearchArgs | string {
   for (const k of Object.keys(a)) if (!["query", "limit", "type", "warmth", "light"].includes(k)) return `unknown argument '${k}'`;
   if (typeof a.query !== "string" || a.query.trim() === "") return "query must be a non-empty string";
   if (a.query.length > 300) return "query must be at most 300 characters";
-  const limit = a.limit === undefined ? 8 : a.limit;
+  const limit = a.limit === undefined ? 5 : a.limit;
   if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 20) return "limit must be a whole number from 1 to 20";
   const type = a.type === undefined ? "any" : a.type;
   if (typeof type !== "string" || !(FRAME_TYPE_VALUES as readonly string[]).includes(type)) return `type must be one of ${FRAME_TYPE_VALUES.join(", ")}`;

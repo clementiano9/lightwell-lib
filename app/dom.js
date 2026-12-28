@@ -59,6 +59,11 @@ export function quiet(label, onclick, props = {}) {
   return h("button", { type: "button", class: "quiet", onclick, ...rest }, ic ? icon(ic) : null, label);
 }
 
+// An icon with a name: the name is what assistive technology reads and what the tip shows.
+export function iconButton(name, label, onclick, { class: cls = "", ...props } = {}) {
+  return h("button", { type: "button", class: `ib ${cls}`.trim(), "aria-label": label, onclick, ...props }, icon(name));
+}
+
 let liveTimer = 0;
 export function announce(message, assertive = false) {
   const el = document.getElementById(assertive ? "live-a" : "live");

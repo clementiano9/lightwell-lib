@@ -118,7 +118,7 @@ Grain lives mostly on the ground and on latent frames; fixed prints carry a ligh
 
 **Contact sheet.** Stamp, task line in title type, one meta line, then entries separated by hairlines. Each entry shares one text column: a picture (at most 144px tall, the first at most 184px; landscape pictures are shorter because of the 132px width cap), the title in heading type with its rank in meta, one meta line (`type · mood`) that ends with `copy path`, the why as a sentence in body ink-2, 16px swatches with no hex text, and at the right the only two actions, `used` and `not this` quiet toggles. `copy path` shows only on hover or keyboard focus of the entry (it stays in the tab order, named "copy path, <title>"), is absent on touch, and is always in the Loupe under "about this frame". Below the entries one closed disclosure, "what the model received": the copy tools, the style guide in a 72px key column (palette swatches, type, mood, avoid) and the exact text in meta type. Sheets are listed on the left by day as selectable list items (harness and time, then the task); the first day label sits on the stamp line and the first item's first line on the task line, and the one on show is marked by the selected state of that component.
 
-**Kept mark.** Glass tile, hairline, 4px radius, a 36px latent frame (no lettering at that size) and "kept · fresh" in meta. Bottom-right corner, 16px from edges. Motion in `step-7-visual.md`.
+**Kept mark.** Glass tile, hairline, 4px radius, a 36px latent frame (no lettering at that size) and "kept · fresh" in meta. Bottom-right corner, 16px from edges. It stays 6 s, and as long as the pointer is on it. "2 kept" when it also answers for a tile it replaced. Motion in `step-7-visual.md`.
 
 **Deep drawer handle.** A hairline across the glass, drawer icon and "deep" at left, sheet icon and "sheets" at right, both ink-3. Opening Deep replaces the ledges with a search field and the sweep.
 
@@ -128,7 +128,7 @@ Grain lives mostly on the ground and on latent frames; fixed prints carry a ligh
 
 **Selectable list item.** The Sheets list and the Settings navigation (class `pick`). Text sits on the content edge, the same edge as the page title above it, so a quiet fill hangs 12px out into the gutter on both sides instead of the text being pushed in. Rest: ink-2, no fill. Hover: ink and the paper fill. Selected (`aria-current="page"`): ink text and the ledge fill, which is the only difference; there is no bar, rail, border or accent on either side, and no filled pill, because a side rule is the trope this app avoids. In the Sheets list the task text goes ink-3 to ink-2 when selected. Vertical rhythm is the spacing scale: 12px above and below the text of an item in both lists (so every item is at least 47px high, over the 44px target), 4px between items, 24px above a day label after the first and 8px under it, and 4px between the "Sheets" heading and its sub line. At 960px and wider the first Settings item's text sits on the first line of the settings text beside it (the text column starts 12px down). Under 960px the Settings items lie in a wrapping row with the same fill. `tests/ui/lists.test.mjs` checks the shared left edge, that the first day label is on the stamp line and the first item on the task line, the first Settings item on the first body line, the 44px target, and that no element has a left or right border (the disclosure chevrons are icons, not borders).
 
-**Tag chip.** Meta type, ink-2, hairline, 4px radius, 3px 8px padding. Max seven per frame.
+**Tag chip.** Meta type, ink-2, hairline, 4px radius, 26 px high, with a 24 px cross inside. Max seven per frame. The owner's own tags have the stronger border (ink-3); mood words use the same chip.
 
 ## State matrix
 
@@ -154,3 +154,88 @@ Default follows `prefers-color-scheme`; `[data-theme="light"]` or `[data-theme="
 ## Icons
 
 Hairline set: 20px canvas, 18px live area, 1.25px stroke, round caps and joins, 1px corner radius, no fills except a 1px dot. Drawn as `<symbol>` elements in the specimen: clip (viewfinder corners), loupe, pin (post on a ledge), regroup (a row with a dashed cut), pencil, sweep (three rays), sheets (3x2 grid), deep (drawer), fade (two sliders), darkroom (lamp), used (tick), not this (cross), back, next, on this Mac, pause (two bars), play (a triangle, outline only like every other glyph here). `back` and `next` are the geometry of Lucide's `chevron-left` and `chevron-right` (ISC licence, https://lucide.dev/icons/chevron-left), redrawn on the 20px canvas at 1.25px stroke; `next` also marks a closed disclosure and turns 90 degrees when it opens, and rotated +-90 degrees it is reused as the move-down/move-up glyphs on a pinned group. No other shape is borrowed. Colour is always `currentColor`; no icon is ever set in the live hue, which is why the quiet links (`rename`, `regroup`, `unpin`, `copy path`, `let go`, every disclosure-free text action) never carry one: only quiet buttons do. Any new icon must sit in the grid without standing out by weight, corner or detail.
+
+---
+
+## M8, 2026-12-25: components, clips and wording
+
+Replaces, in the sections above: Sliders (now in a panel behind one button that says "colour and light", ends in words, no first-use hint), the hover row and end line of Ledge, Loupe (now the image page below), the meta line and copy path of Contact sheet, Deep drawer handle (removed), Back control labels. Type roles, colour roles, focus and the state matrix are unchanged. Reference: `step-6c-m8-mock.html`.
+
+### Tokens
+
+No colour token was added. The four `--end-*` swatches of 2026-12-25 went on 2026-12-27, when the slider ends became words again. `--dur-kept-hold` is 6000ms.
+
+App values in `base.css`: `--row-h` 204px (132px under 760px), `--panel-max` 1720px.
+
+### Components
+
+**Wall.** Rows of frames at one height each. A row closes when its height would fall to the target or just above it, whichever is nearer. Gap 12 px both ways. Frames keep their aspect ratio. Rows are set when the view is composed and again when the window is resized, never because a picture arrived late (LS-03): an unknown ratio is measured first, for at most 700 ms on the first paint, and later corrections move only what is still below the fold. When half the frames are taller than 0.7, as in a library of phone screenshots, the target is 1.3 times higher.
+
+**Group row.** One row that scrolls sideways, at the wall's height, out to the edge of the page (to the edge of its column in Deep). The height is adjusted so that the edge cuts the next print, showing at most 72 px or 45 percent of it; that cut is the only sign, with no word, arrow or scrollbar. Up to 24 frames, all of them reached by trackpad, shift and wheel, touch and arrow keys. Focus brings a print wholly into view. The row keeps its place for the visit.
+
+**A border means you can change this.** Chips (tags, mood words) and open fields have a hairline border and 4 px radius. A word without a border is only said, such as the mood of a group, which comes from its images. Names, reasons, the project and notes are text that becomes a field on a click, with a text cursor and an underline on hover.
+
+**Cross and plus.** A cross takes one thing away: 24 px target, always in view on a chip, on hover or focus for a swatch and a group, always on touch. A plus ends a line that can hold more, and the field opens in its place. Esc, Enter with nothing typed, or leaving it empty puts the plus back; the first two return focus to it. After adding, the field stays open for the next one. After removing, focus goes to the cross that took the place, and the quiet line offers undo for ten seconds. There are no edit modes. A pencil beside a group's pin on the Table opens its name in place; the pencil on the group page turns on the crosses that take images out.
+
+**Opening block.** The lead with Fresh beside it: one row up to three frames, two rows from four, going on sideways out to the edge of the page. The height comes from the window and the lead only, so a new keep moves nothing but Fresh. The first group always starts below it. Under 700 px it is lead above, Fresh below, unless the lead is tall.
+
+**Icon button.** 36 px box (28 px on a picture or beside a value), 44 px hit area, 20 px icon, ink-3; hover and pressed are ink, hover adds the paper fill. It always has an `aria-label` and a tip. When it changes meaning, icon and name change together. An underline of 1 px ink shows that the sliders behind the icon are not in the middle.
+
+**Tip.** The control's name in meta on glass with a hairline, 6 px away. After 300 ms on hover, at once on keyboard focus, gone on Esc, click or leave. On touch there is no tip, so an icon used on touch must be one of (the two sweep icons show their word): search, sliders, pause, play, back, next, cross, plus, pin, pencil, tick, copy, link out. Anything else shows its word there: put back becomes a chip with icon and word, "keep as group" keeps its words, and a plus on an empty line says "mood", "group", "tag" or "colour".
+
+**Glass chip.** The only surface that lies on a picture: glass fill, 4 px radius, ink text or icon. Used for put back, the still-clip mark, pause, the link and its actions, a failure.
+
+**Segmented words.** Label type, 6 x 10 px padding, ink-3. The chosen one is ink on ledge (on glass inside Deep). It is a radio group. It replaces the browser's radio buttons in Settings and serves as the kind filter.
+
+**Setting row.** Name in ink, value in ink-2, action icon beside the value. 40 px high, no rule. A line under it only for a consequence, and then always in view, before the choice is made.
+
+**Sent mark.** The screen icon with an arrow leaving it, in ink, always followed by words: "goes to Claude", "sent to Claude". It is never an icon alone and never inside a disclosure (DR-13).
+
+**New icons,** on the 20 px canvas at 1.25 px: `sent`, `out` (link out), `copy`, `again`, `plus`. `drawer` now means put back.
+
+**Pin and put back stay in view (2026-12-25, Clement).** Shortening the words must not remove a control. The pin sits beside every group name and put back on the lead, both without hover. `pin` is now Lucide's pushpin (ISC licence, https://lucide.dev/icons/pin), because the old post on a ledge did not read as a pin: outline when the group is not pinned, filled when it is. That fill is the one exception to the no-fill rule.
+
+### Clips on a wall
+
+One rule for the Table, Deep, a group, search and the sweep. Sheets stay still.
+
+| Question | Answer |
+|---|---|
+| Which | A clip starts at 60 percent in view and holds its place until under 25 percent. Order is reading order. The one under the pointer or with focus goes first. |
+| How many | 4 at once, 2 under 760 px. The rest hold their still. |
+| When none | Tab hidden; image page open; the wall is under Deep; two minutes with no pointer, key or scroll; the clips control is on still. A clip faded by the sliders does not play. |
+| How | Muted, looped, inline, no controls, hidden from assistive technology. The frame's name says "clip". |
+| Long clips | Over 30 seconds: twelve seconds from the start, looped. The image page plays all of it. |
+| Big files | No source is set until the clip has a place. The daemon answers byte ranges and has no size limit, so the browser reads only what it plays. When a clip has been out of view for 30 seconds its source is removed. If it cannot start in 4 seconds the place goes to the next one and the still stays. |
+| Still clip | Glass chip, bottom left, with the play icon. A link without a file has the link-out icon. |
+| Cannot play | On an error the still stays for this visit and the place goes to the next clip. The image page says "can't play here". |
+| Pause (WCAG 2.2.2) | One control in the bar for all, shown when the view has a clip. The choice is kept across visits and is also in Settings as "Clips: play, still". The image page has its own pause. |
+| Frame rate | Chrome draws a page at the rate of the clips on it, so 30 a second with ordinary clips. Measured on 20 clips while scrolling: no late frame, no long task. Pausing them during a scroll did not change it, so they go on playing. |
+| Reduced motion | Starts still, everywhere, also under the pointer. Pressing play in the bar or on the image page is a request, so it plays. |
+| Battery | The cap, the idle stop and the hidden-tab stop are the measures. There is no battery check, because Safari has none. |
+| To the image page and back | The moment is handed over both ways. Focus returns to the frame. |
+
+### How we write in the interface
+
+1. **Whose words.** His: notes, group names, projects, tags. Leave them whole. The machine's: as few as possible.
+2. **Four reasons for a word.** It is a name, a value, a state he must act on, or a consequence he cannot undo or see. Otherwise it goes.
+3. **Never explained inline:** what a control does (its tip says it), what is working as normal, where files are, that something can be undone, how a feature was built, what a screen is for.
+4. **Always in words, always visible:** what leaves this Mac, a failure and its reason, a destructive choice, before it is chosen.
+5. **Once.** A fact appears in one place on a screen. If the picture, position or typeface already says it, the word goes.
+6. **First person** only in empty states and setup titles, one sentence each. Settings and controls do not narrate.
+7. **Length.** An action is one or two words, a state at most three, a consequence at most ten.
+8. **Icon or word.** An icon when it is on the tip list above and sits next to what it acts on. A word for a place, a choice, and "let go".
+
+| Screen | Word budget, visible at rest, without his own words |
+|---|---|
+| Table | 10, plus one name per row |
+| Image page | 12 |
+| Search | 14 |
+| Deep | 8, plus one name per row |
+| Group | 8 |
+| Sweep | 15 |
+| Sheets | 25, plus name and why of each entry |
+| Settings, whole page | 150 |
+| Setup step, empty state | 20; 35 for first keep, which names four ways |
+
+A new string needs a job from rule 2 and room in the budget, or another string leaves. `scripts/m8/shots.mjs --words` counts what is visible; the count includes his words, so compare like with like.

@@ -1,9 +1,7 @@
 // @dr DR-23 DR-24
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "./_node.mjs";
-import { launch, openApp, shot, startApp } from "./_harness.mjs";
-
-const HINT = "Slide to fade the frames that don't match. Colour runs warm to cool, light runs dusk to noon.";
+import { launch, openApp, openDials, shot, startApp } from "./_harness.mjs";
 
 describe("colour and light sliders", () => {
   let browser;
@@ -17,19 +15,20 @@ describe("colour and light sliders", () => {
     await app?.stop();
   });
 
-  const hintVisible = (page) => page.locator("#dial-hint").isVisible();
   const opacities = (page, uids) =>
     page.evaluate((list) => list.map((u) => Number(getComputedStyle(document.querySelector(`[data-view=table] button.frame[data-frame="${u}"]`)).opacity)), uids);
 
   test("two labelled range controls, each with its two ends, a name and an aria-label", async () => {
     const { page, context } = await openApp(browser, app);
+    await openDials(page);
     for (const [kind, name, ends, label] of [
       ["temperature", "colour", ["warm", "cool"], "Colour, warm to cool"],
       ["brightness", "light", ["dusk", "noon"], "Light, dusk to noon"],
     ]) {
       const dial = page.locator(`lw-dial[kind=${kind}]`);
       assert.equal((await dial.locator(".dial-name").innerText()).trim(), name);
-      assert.deepEqual(await dial.locator(".dial-end").allInnerTexts(), ends);
+      assert.deepEqual(await dial.locator(".dial-end").allInnerTexts(), ends, "the ends are named");
+      assert.ok(await dial.locator(".dial-end").evaluateAll((e) => e.every((x) => x.scrollWidth <= x.clientWidth)), "and nothing is cut");
       const input = dial.locator("input[type=range]");
       assert.equal(await input.getAttribute("aria-label"), label);
       const x = await dial.evaluate((e) => {
@@ -43,14 +42,24 @@ describe("colour and light sliders", () => {
     await context.close();
   });
 
-  test("each control explains itself in a tooltip", async () => {
+  test("the button names what it does in a tip, and opens and closes the sliders", async () => {
     const { page, context } = await openApp(browser, app);
-    const warm = page.locator("lw-dial[kind=temperature]");
-    const light = page.locator("lw-dial[kind=brightness]");
-    assert.equal(await warm.getAttribute("title"), "Slide to fade the frames that don't match. Colour runs warm to cool.");
-    assert.equal(await light.getAttribute("title"), "Slide to fade the frames that don't match. Light runs dusk to noon.");
-    assert.equal(await warm.locator("input").getAttribute("title"), await warm.getAttribute("title"));
-    assert.equal(await light.locator("input").getAttribute("title"), await light.getAttribute("title"));
+    const button = page.locator("#light-btn");
+    assert.equal((await button.innerText()).trim(), "colour and light");
+    assert.equal(await page.locator("#dials").isVisible(), false, "closed at rest");
+    await button.hover();
+    await page.locator("#tip").waitFor();
+    assert.equal(await page.locator("#tip").innerText(), "Fade by colour and light");
+    assert.equal(await button.getAttribute("aria-label"), "Fade by colour and light");
+    await button.click();
+    assert.equal(await button.getAttribute("aria-expanded"), "true");
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.dial), "temperature", "the hand lands on the first slider");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#dials").isVisible(), false);
+    assert.equal(await page.evaluate(() => document.activeElement.id), "light-btn", "and goes back to the button");
+    await button.click();
+    await page.mouse.click(700, 700);
+    assert.equal(await page.locator("#dials").isVisible(), false, "a press outside closes it");
     await context.close();
   });
 
@@ -61,6 +70,7 @@ describe("colour and light sliders", () => {
     const warm = all.filter((f) => shown.has(f.uid) && f.light && f.light.temperature >= 0.7).map((f) => f.uid);
     const cool = all.filter((f) => shown.has(f.uid) && f.light && f.light.temperature <= 0.3).map((f) => f.uid);
     assert.ok(warm.length && cool.length, `the table shows warm ${warm.length} and cool ${cool.length}`);
+    await openDials(page);
     await page.locator("[data-dial=temperature]").fill("0");
     await page.waitForTimeout(160);
     assert.ok((await opacities(page, warm)).every((o) => o > 0.9), "warm frames stay");
@@ -75,6 +85,7 @@ describe("colour and light sliders", () => {
   test("the keyboard moves a slider toward the end the arrow points at, and says where it is", async () => {
     const { page, context } = await openApp(browser, app);
     const temp = page.locator("[data-dial=temperature]");
+    await openDials(page);
     await temp.focus();
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowRight");
@@ -112,6 +123,7 @@ describe("colour and light sliders", () => {
     const all = (await app.api("GET", "/api/clips?limit=100")).json.items;
     const { page, context } = await openApp(browser, app);
     const reset = page.locator("#dial-reset");
+    await openDials(page);
     assert.equal(await reset.isVisible(), false, "centred: no reset");
     await page.locator("[data-dial=brightness]").fill("0.9");
     assert.equal(await reset.isVisible(), true, "light off-centre shows reset");
@@ -132,71 +144,45 @@ describe("colour and light sliders", () => {
     await context.close();
   });
 
-  test("the hint shows the first time in the owner's words and goes after the first slide", async () => {
+  test("a set slider stays marked on its button after the panel closes, on every view", async () => {
     const { page, context } = await openApp(browser, app);
-    assert.equal(await hintVisible(page), true);
-    assert.match((await page.locator("#dial-hint").innerText()).replace(/\s+/g, " "), new RegExp(`^${HINT.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
-    const header = await page.evaluate(() => [document.querySelector("#top").getBoundingClientRect().bottom, document.querySelector("#dial-hint").getBoundingClientRect().top]);
-    assert.ok(header[1] >= header[0] - 1, "under the header");
-    const tops = () => page.locator("[data-view=table] button.frame").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-    const before = await tops();
-    await page.locator("[data-dial=temperature]").fill("0.7");
-    await page.waitForFunction(() => getComputedStyle(document.querySelector("#dial-hint")).visibility === "hidden", null, { timeout: 2000 });
-    assert.equal(await hintVisible(page), false);
-    assert.deepEqual(await tops(), before, "the table does not jump when the hint goes");
-    assert.equal(await page.evaluate(() => localStorage.getItem("lw-dial-hint-seen")), "true");
-    await page.reload();
-    await page.waitForSelector("html[data-ready]");
-    assert.equal(await hintVisible(page), false, "remembered");
-    await context.close();
-    const fresh = await openApp(browser, app);
-    assert.equal(await hintVisible(fresh.page), true, "a new browser sees it again");
-    await fresh.context.close();
-  });
-
-  test("got it puts the hint away without a slide", async () => {
-    const { page, context } = await openApp(browser, app);
-    await page.locator("#dial-hint-ok").click();
-    await page.waitForFunction(() => document.querySelector("#dial-hint").hidden, null, { timeout: 2000 });
-    assert.equal(await page.evaluate(() => localStorage.getItem("lw-dial-hint-seen")), "true");
-    assert.equal(await page.locator("[data-dial=temperature]").inputValue(), "0.5");
+    const marked = () => page.locator("#light-btn").evaluate((e) => getComputedStyle(e, "::after").content !== "none" && e.classList.contains("is-set"));
+    assert.equal(await marked(), false);
+    await openDials(page);
+    await page.locator("[data-dial=temperature]").fill("0.8");
+    await page.keyboard.press("Escape");
+    assert.equal(await marked(), true);
+    await page.evaluate(() => (location.hash = "#/sheets"));
+    await page.waitForSelector("[data-view=sheets]");
+    assert.equal(await marked(), true, "the slider is still off-centre on the next view");
+    await openDials(page);
+    assert.equal(await page.locator("#dial-reset").isVisible(), true);
     await context.close();
   });
 
-  test("the hint stays out of the loupe and is back when the loupe closes", async () => {
+  test("the panel closes when an image opens, and the bar behind it cannot be reached", async () => {
     const { page, context } = await openApp(browser, app);
+    await openDials(page);
     const uid = await page.locator("button.frame[data-frame]").first().getAttribute("data-frame");
     await page.evaluate((u) => (location.hash = `#/loupe/${u}`), uid);
     await page.waitForSelector("#loupe [data-note]");
-    assert.equal(await hintVisible(page), false);
+    assert.equal(await page.locator("#dials").isVisible(), false);
+    assert.equal(await page.evaluate(() => document.querySelector("#top").inert), true);
     await page.keyboard.press("Escape");
     await page.waitForSelector("#loupe", { state: "hidden" });
-    assert.equal(await hintVisible(page), true);
+    assert.equal(await page.evaluate(() => document.querySelector("#top").inert), false);
     await context.close();
   });
 
-  test("a slid hint folds away with the next view, and the sliders keep working there", async () => {
-    const { page, context } = await openApp(browser, app);
-    await page.locator("[data-dial=temperature]").fill("0.8");
-    await page.waitForFunction(() => getComputedStyle(document.querySelector("#dial-hint")).visibility === "hidden");
-    assert.equal(await page.evaluate(() => document.querySelector("#dial-hint").hidden), false, "its line is still held while the hand is on the slider");
-    await page.evaluate(() => (location.hash = "#/sheets"));
-    await page.waitForSelector("[data-view=sheets]");
-    assert.equal(await page.evaluate(() => document.querySelector("#dial-hint").hidden), true);
-    assert.equal(await page.locator("#dial-reset").isVisible(), true, "the slider is still off-centre on the next view");
-    await context.close();
-  });
-
-  test("without storage the sliders and the hint still work, and nothing throws", async () => {
+  test("without storage the sliders still work, and nothing throws", async () => {
     const { page, context, seen } = await openApp(browser, app, { signedIn: false });
     await context.addInitScript(() => {
       Object.defineProperty(window, "localStorage", { get() { throw new DOMException("denied", "SecurityError"); } });
     });
     await page.goto(app.authUrl);
     await page.waitForSelector("html[data-ready]");
-    assert.equal(await hintVisible(page), true);
+    await openDials(page);
     await page.locator("[data-dial=brightness]").fill("0.1");
-    await page.waitForFunction(() => getComputedStyle(document.querySelector("#dial-hint")).visibility === "hidden", null, { timeout: 2000 });
     assert.equal(await page.locator("[data-dial=brightness]").getAttribute("aria-valuetext"), "dusk");
     await page.waitForTimeout(160);
     assert.ok((await page.locator("[data-view=table] button.frame.dim").count()) > 0);
@@ -206,9 +192,10 @@ describe("colour and light sliders", () => {
 
   test("no exclamation mark, emoji or dash in the strings of the sliders", async () => {
     const { page, context } = await openApp(browser, app);
+    await openDials(page);
     const strings = await page.evaluate(() => {
-      const out = [document.querySelector("#dial-hint").innerText, document.querySelector("#dials").innerText, document.querySelector("#light-btn").innerText];
-      for (const el of document.querySelectorAll("#top [title], #top [aria-label]")) out.push(el.getAttribute("title") ?? "", el.getAttribute("aria-label") ?? "");
+      const out = [document.querySelector("#dials").innerText, document.querySelector("#light-btn").innerText];
+      for (const el of document.querySelectorAll("#top [title], #top [aria-label], #dials [aria-label]")) out.push(el.getAttribute("title") ?? "", el.getAttribute("aria-label") ?? "");
       return out;
     });
     assert.ok(strings.join(" ").length > 100);
@@ -216,10 +203,11 @@ describe("colour and light sliders", () => {
     await context.close();
   });
 
-  test("on a narrow window the sliders open behind one colour and light button", async () => {
+  test("on a narrow window the sliders open behind the same button, as an icon with its name", async () => {
     const { page, context } = await openApp(browser, app, { viewport: { width: 390, height: 844 } });
     const button = page.locator("#light-btn");
-    assert.equal((await button.innerText()).trim(), "colour and light");
+    assert.equal((await button.innerText()).trim(), "");
+    assert.equal(await button.getAttribute("aria-label"), "Fade by colour and light");
     assert.equal(await page.locator("#dials").isVisible(), false);
     await button.click();
     assert.equal(await button.getAttribute("aria-expanded"), "true");

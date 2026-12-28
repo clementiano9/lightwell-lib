@@ -16,16 +16,17 @@ h1, h2, h3, h4, b, strong, button, input, textarea, select { font: inherit; lett
 .sheet-task-line,
 .rename.rename-title { font: var(--text-title); letter-spacing: var(--tracking-title); }
 
-/* ledge: a name the owner reads as a place */
+/* ledge: a name the owner reads as a place, and words kept as words */
 .wordmark,
 .ledge-name,
-.rename,
-.sheets-view .page-title { font: var(--text-ledge); letter-spacing: var(--tracking-ledge); }
+.group-name,
+.to-group,
+.frame .said,
+.rename { font: var(--text-ledge); letter-spacing: var(--tracking-ledge); }
 
-/* note: the owner's pencil, and the margin lines written in the owner's voice */
+/* note: the owner's pencil, and the few lines written in the owner's voice */
 .note,
 .note-input,
-.dial-hint,
 .dial-note { font: var(--text-note); letter-spacing: var(--tracking-note); }
 /* The one exception to "italic belongs to note": the Loupe's note is the title role set in italic, the only title-level line on that screen.
    scripts/tokens-check.ts allows exactly this rule and fails on any other italic. */
@@ -33,76 +34,62 @@ h1, h2, h3, h4, b, strong, button, input, textarea, select { font: inherit; lett
 /* heading: the name of one listed item */
 .entry-title { font: var(--text-heading); letter-spacing: var(--tracking-heading); }
 
-/* body: running text, fields and navigation */
-.voice-s,
+/* body: running text, fields and values */
 .search input,
 .fixer-input,
+.group-why,
+.why-line,
 .ways,
-.radio,
-.seg,
-.checks,
-.settings-nav a { font: var(--text-body); letter-spacing: var(--tracking-body); }
+.setting,
+.checks { font: var(--text-body); letter-spacing: var(--tracking-body); }
 
 /* label: controls and small headings */
 .label,
 .skip,
 .places a,
-.quiet,
-button.quiet,
+.word,
 .back,
+.seg-opt,
+.light-word,
+.putback::after,
+.card-actions .ib::after,
 lw-dial .dial-name,
-.lead-actions,
-.way-key,
-.local,
+lw-dial .dial-end,
+.sent,
 .sheet-who,
 .received summary,
 .about summary,
-.group-list li,
-.group-name,
-.setting-title,
+.words,
+.chip-word,
+.gone-word,
 .rail ol { font: var(--text-label); letter-spacing: var(--tracking-label); }
+.setting-value .sent { font: var(--text-body); letter-spacing: var(--tracking-body); }
 
-/* meta: facts, paths, dates, hints and quiet links */
+/* meta: facts, paths, dates, reasons and quiet links */
 .meta,
-.sheet-task-line.meta,
-.group-list li.meta,
-lw-dial .dial-end,
+.tip,
+.field,
+.chip-set,
+.x.plus,
 .dials .dial-reset,
-.dial-hint .link,
+.dial-note .link,
 .quiet-line,
 .kept-mark,
 .banner,
-.fixer,
-.fixer button.link,
-.ledge-head > button.link,
-.row-end,
-.handle a,
+.why,
 .frame .dom,
-.loupe-matte .dom,
-.deep .ledge-head.always .why,
-.path-line,
-.cmd,
-.matched,
-.rank,
 .sheet-task,
 .sheet-tools,
 .terminal,
-.pal-row,
-.chips .hx,
 .patch-grid,
-.radio .key,
-.group-head .link,
-button.take-out,
-.check-status,
-.hex-tip,
-.group-list .why,
-.group-list .link,
-.group-input,
-.tag-input,
-.tag,
 .tag-error,
+.chip-line,
+.loupe-look > .link,
 .facts,
-.confirm { font: var(--text-meta); letter-spacing: var(--tracking-meta); }
+.facts .words,
+.facts .chip-word { font: var(--text-meta); letter-spacing: var(--tracking-meta); }
+.setting .path-line,
+.setup-cmd .path-line { font: var(--text-body); letter-spacing: var(--tracking-body); }
 
 /* stamp: the line a sheet opens with */
 .stamp { font: var(--text-stamp); letter-spacing: var(--tracking-stamp); }

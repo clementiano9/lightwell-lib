@@ -4,13 +4,13 @@
 
 :root {
   --room: 12px;                 /* paper showing around the lit glass */
-  --row-h: 132px;               /* ledge row height, desktop */
+  --row-h: 204px;               /* the height a row of prints aims for */
   --top-pad: 16px;
-  --panel-max: 1360px;
+  --panel-max: 1720px;
   --on-veil: #F8F0EB;           /* words on the failed veil, which is dark in both themes */
 }
 @media (max-width: 760px) {
-  :root { --row-h: 96px; --room: 0px; }
+  :root { --row-h: 132px; --room: 0px; }
 }
 
 html {
@@ -63,6 +63,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 img { display: block; }
 ::selection { background: var(--select); color: var(--ink); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-control); }
+html:has(#loupe:not([hidden])) .skip { display: none; }
 main:focus, main:focus-visible, [tabindex="-1"]:focus, [tabindex="-1"]:focus-visible { outline: none; }
 h1, h2, .title, .display, .note { text-wrap: balance; }
 
@@ -121,13 +122,12 @@ h1, h2, .title, .display, .note { text-wrap: balance; }
 .wordmark:hover { text-decoration: none; }
 
 .search {
-  flex: 1 1 auto;
-  max-width: 360px;
+  flex: 0 1 300px;
   min-width: 0;
+  height: 36px;
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  padding: 5px 2px;
   border-bottom: var(--hairline) solid var(--rule);
   color: var(--ink-3);
 }
@@ -144,35 +144,124 @@ h1, h2, .title, .display, .note { text-wrap: balance; }
 .search input::placeholder { color: var(--ink-3); opacity: 1; }
 .search input::-webkit-search-cancel-button, .search input::-webkit-search-decoration { appearance: none; -webkit-appearance: none; }
 
-.dials { display: flex; align-items: center; gap: var(--sp-6); margin-left: auto; }
-.places { display: flex; align-items: center; gap: var(--sp-4); margin-left: var(--sp-2); }
-.dials[hidden] + .places { margin-left: auto; }
-.search + .places, .search + .light-btn + .places { margin-left: auto; }
-.places a {
-  color: var(--ink-2);
-  padding: 4px 2px;
-}
+.top-tools { display: flex; align-items: center; gap: var(--sp-1); margin-left: calc(-1 * var(--sp-3)); }
+.places { display: flex; align-items: center; gap: var(--sp-6); margin-left: auto; }
+.places a { position: relative; color: var(--ink-2); padding: 9px 0; border-radius: 0; }
+.places a::before { content: ""; position: absolute; inset: -4px -8px; }
 .places a:hover { color: var(--ink); text-decoration: none; }
 .places a[aria-current="page"] { color: var(--ink); box-shadow: inset 0 -1px 0 var(--ink-3); }
 
-/* Quiet button: no fill anywhere in the system. */
-.quiet, button.quiet {
+/* Icon button: a 36px box, a 44px hit area, and always a name that the tip shows. */
+.ib {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--ink-3);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+}
+.ib::before { content: ""; position: absolute; inset: -4px; }
+.ib:hover { color: var(--ink); background: var(--paper); }
+.ib[aria-pressed="true"], .ib[aria-expanded="true"], .ib.is-set { color: var(--ink); }
+.ib[aria-pressed="true"] { --pin-fill: currentColor; }
+.pin-head { fill: var(--pin-fill, none); }
+.ib.is-set::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 3px; height: 1px; background: var(--ink); }
+.ib[disabled] { color: var(--rule); background: none; cursor: default; }
+.ib.s { width: 28px; height: 28px; }
+.ib.light-btn { display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 0 var(--sp-2); }
+.ib.on-print { position: absolute; z-index: 4; top: 8px; right: 8px; color: var(--ink); background: var(--glass); }
+
+/* A word that acts: the same target without a box. */
+.word {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-2);
+  gap: 6px;
+  flex: none;
+  min-height: 34px;
+  padding: 0;
   color: var(--ink-2);
   background: none;
-  border: var(--hairline) solid transparent;
+  border: 0;
   border-radius: var(--radius-control);
-  padding: 6px 10px;
   cursor: pointer;
 }
-.quiet:hover { color: var(--ink); border-color: var(--rule); background: var(--glass); }
-.quiet[aria-pressed="true"] { color: var(--ink); border-color: var(--ink-3); }
-.quiet[disabled] { opacity: 1; color: var(--ink-3); cursor: default; }
-.quiet[disabled]:hover { border-color: transparent; background: none; }
+.word::before { content: ""; position: absolute; inset: -5px -8px; }
+.word:hover { color: var(--ink); text-decoration: none; }
+.word[disabled] { color: var(--ink-3); cursor: default; }
 
-/* Selectable list item: the Sheets list and the Settings nav. Text sits on the content edge and the quiet fill hangs out into the gutter.
+/* A choice of a few words. The chosen one is ink on a quiet fill. */
+.words-seg { display: flex; flex-wrap: wrap; gap: 2px; min-width: 0; }
+.seg-opt { position: relative; display: inline-flex; flex: none; cursor: pointer; }
+.seg-opt input { position: absolute; inset: -4px 0; width: 100%; height: calc(100% + 8px); margin: 0; opacity: 0; cursor: pointer; }
+.seg-opt span { padding: 7px 10px; color: var(--ink-3); border-radius: var(--radius-control); }
+.seg-opt:hover span { color: var(--ink); }
+.seg-opt input:checked + span { color: var(--ink); background: var(--ledge); }
+.drawer .seg-opt input:checked + span { background: var(--glass); }
+.seg-opt input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Small one-line field, open only while something is typed into it. */
+.field {
+  width: 14ch;
+  max-width: 100%;
+  padding: 3px 0;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-bottom: var(--hairline) solid var(--rule);
+  border-radius: 0;
+}
+.field::placeholder { color: var(--ink-3); opacity: 1; }
+.field:focus { outline: none; border-bottom-color: var(--live); }
+.field:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* A cross takes one thing away, a plus opens a field in its own place. */
+.x { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 4px; width: 24px; height: 24px; padding: 0; color: var(--ink-3); background: none; border: 0; border-radius: var(--radius-control); vertical-align: middle; cursor: pointer; }
+.x:hover { color: var(--ink); }
+.x .ic { width: 14px; height: 14px; }
+.x.plus { width: 28px; height: 28px; }
+.x.plus .ic { width: 16px; height: 16px; }
+/* A cross that waits for the pointer or the keyboard; without hover it is always there. */
+.x-quiet { opacity: 0; }
+:is(.hex-item, li):is(:hover, :focus-within) > .x-quiet { opacity: 1; }
+@media (hover: none) {
+  .x-quiet { opacity: 1; }
+  /* No tip on touch, so the plus of an empty line says what it adds. */
+  [data-line]:not(:has(.x:not(.plus))) > .x.plus { width: auto; padding-right: 6px; }
+  [data-line]:not(:has(.x:not(.plus))) > .x.plus::after { content: attr(data-word); }
+}
+/* A chip: the border says this one can be changed. */
+.chip-set { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) 6px; color: var(--ink-2); }
+.chip-set > .chip-set { display: contents; }
+.chip { display: inline-flex; align-items: center; min-height: 26px; padding: 0 0 0 9px; border: var(--hairline) solid var(--rule); border-radius: var(--radius-control); }
+.chip-set > .x.plus { height: 26px; }
+.chip .x .ic { width: 12px; height: 12px; }
+/* A field in a line stands where the chip will stand, in the same box. */
+[data-line] > .field, .for-field { min-height: 26px; padding: 2px 8px; border: var(--hairline) solid var(--rule); border-radius: var(--radius-control); }
+[data-line] > .field:focus-visible, .for-field:focus-visible { outline-offset: -1px; }
+/* Text that becomes a field when it is clicked. */
+.click-edit { padding: 0; font: inherit; letter-spacing: inherit; text-align: left; color: inherit; background: none; border: 0; border-radius: var(--radius-control); cursor: text; }
+.click-edit:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--ink-3); }
+
+.tip {
+  position: fixed;
+  z-index: 60;
+  max-width: 34ch;
+  padding: 3px 8px;
+  color: var(--ink-2);
+  background: var(--glass);
+  border: var(--hairline) solid var(--rule);
+  border-radius: var(--radius-control);
+  white-space: pre-line;
+  pointer-events: none;
+}
+.sent { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); }
+
+/* Selectable list item: the Sheets list. Text sits on the content edge and the quiet fill hangs out into the gutter.
    Selection is the fill plus ink type (aria-current carries it for assistive technology); there is no rail, bar or border on either side. */
 .pick {
   display: block;
@@ -185,7 +274,7 @@ h1, h2, .title, .display, .note { text-wrap: balance; }
 .pick[aria-current="page"] { color: var(--ink); background: var(--ledge); }
 
 /* Back control: a chevron and a label, no box. The chevron's ink starts at the content edge (the icon box is 7px wider on the left, so it hangs out),
-   and a pseudo-element lifts the hit area to 44px without moving anything. It is 34px high, the height of a quiet button with its icon,
+   and a pseudo-element lifts the hit area to 44px without moving anything. It is 34px high, the height of a word that acts,
    so in every bar it is as tall as the row and sits 16px from the top and 24px above the next block. */
 .back {
   position: relative;
@@ -217,16 +306,26 @@ button.link {
 button.link:hover { text-decoration: underline; text-underline-offset: 3px; }
 button.link[disabled] { color: var(--ink-3); cursor: default; text-decoration: none; }
 
-/* Dials: two labelled sliders. Name, the two ends, a hairline track with a tick at the middle, a ring-and-dot thumb. */
-lw-dial { display: inline-flex; align-items: center; gap: var(--sp-2); }
-lw-dial .dial-name { color: var(--ink-2); margin-right: var(--sp-1); }
+/* Colour and light: two sliders in a small panel behind their button. The ends are named: warm to cool, dusk to noon. */
+.dials {
+  position: absolute;
+  z-index: 25;
+  display: grid;
+  gap: var(--sp-1);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--glass);
+  border: var(--hairline) solid var(--rule);
+  border-radius: var(--radius-panel);
+}
+lw-dial { display: grid; grid-template-columns: 48px 36px 132px 36px; align-items: center; gap: var(--sp-2); }
+lw-dial .dial-name { color: var(--ink-2); }
 lw-dial .dial-end { color: var(--ink-3); }
-lw-dial[data-side="start"] .is-start, lw-dial[data-side="end"] .is-end { color: var(--ink); }
+lw-dial .dial-end.is-start { text-align: right; }
 lw-dial input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
-  width: 88px;
-  height: 24px;
+  width: 100%;
+  height: 28px;
   margin: 0;
   padding: 0;
   background: transparent;
@@ -234,7 +333,7 @@ lw-dial input[type="range"] {
   border-radius: var(--radius-control);
 }
 lw-dial input[type="range"]::-webkit-slider-runnable-track {
-  height: 24px;
+  height: 28px;
   background:
     linear-gradient(var(--ink-3), var(--ink-3)) 0 50% / 100% 1px no-repeat,
     linear-gradient(var(--ink-3), var(--ink-3)) 50% 50% / 1px 9px no-repeat;
@@ -244,7 +343,7 @@ lw-dial input[type="range"]::-webkit-slider-thumb {
   appearance: none;
   width: 16px;
   height: 16px;
-  margin-top: 4px;
+  margin-top: 6px;
   border-radius: 50%;
   border: var(--hairline) solid var(--ink-2);
   background: radial-gradient(circle, var(--ink) 0 1.5px, var(--glass) 2px);
@@ -259,16 +358,8 @@ lw-dial input[type="range"]::-moz-range-thumb {
   border: var(--hairline) solid var(--ink-2);
   background: radial-gradient(circle, var(--ink) 0 1.5px, var(--glass) 2px);
 }
-.dials .dial-reset { visibility: hidden; }
-.dials[data-set] .dial-reset { visibility: visible; }
-
-.dial-hint {
-  padding: 0 var(--gutter) var(--sp-3);
-  color: var(--pencil);
-  transition: opacity var(--dur-reveal) var(--ease-out), visibility 0s linear var(--dur-reveal);
-}
-.dial-hint.is-fading { opacity: 0; visibility: hidden; }
-.dial-hint .link { margin-left: var(--sp-2); }
+.dials .dial-reset { display: none; justify-self: start; margin-top: var(--sp-1); }
+.dials[data-set] .dial-reset { display: block; }
 
 .dial-note {
   padding: 0 var(--gutter) var(--sp-3);
@@ -295,7 +386,7 @@ lw-dial input[type="range"]::-moz-range-thumb {
   scrollbar-color: var(--rule) transparent;
 }
 .drawer { background: var(--ledge); border-top: var(--hairline) solid var(--rule); animation: drawer-in var(--dur-loupe) var(--ease-settle); }
-.loupe-layer { z-index: 12; background: var(--glass); animation: fade-in var(--dur-reveal) var(--ease-out); }
+.loupe-layer { z-index: 20; background: var(--glass); animation: fade-in var(--dur-reveal) var(--ease-out); }
 @keyframes drawer-in { from { transform: translateY(16px); opacity: 0; } }
 @keyframes fade-in { from { opacity: 0; } }
 
@@ -378,24 +469,17 @@ lw-dial input[type="range"]::-moz-range-thumb {
   transition-delay: 0s !important;
 }
 
-/* Narrow window (step 6 B2): the sliders fold behind one "colour and light" button, then the places fold under the search. */
-.top .light-btn { display: none; }
+/* Narrow window: the search takes its own line and the slider button is its icon alone. */
 @media (max-width: 959px) {
-  .top { flex-wrap: wrap; gap: var(--sp-3) var(--sp-4); }
-  .top .light-btn:not([hidden]) { display: inline-flex; margin-left: auto; }
-  lw-dial .dial-name { min-width: 3.4em; }
-  .dials { display: none; flex-wrap: wrap; flex-basis: 100%; order: 10; margin-left: 0; gap: var(--sp-2) var(--sp-6); padding: var(--sp-2) 0 0; }
-  .top.show-light .dials { display: flex; }
-  .places { margin-left: 0; }
-  .top .light-btn:not([hidden]) ~ .places { margin-left: 0; }
+  .light-word { display: none; }
+  .ib.light-btn { width: 36px; padding: 0; justify-content: center; }
 }
 @media (max-width: 599px) {
   :root { --top-pad: 12px; }
-  .top { gap: var(--sp-2) var(--sp-3); }
-  .search { order: 5; flex-basis: 100%; max-width: none; }
-  .places { margin-left: auto; }
-  .top .light-btn:not([hidden]) { margin-left: 0; }
-  .dials { order: 6; }
+  .top { flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); }
+  .search { order: 5; flex: 1 1 60%; }
+  .top-tools { order: 6; margin: 0 -8px 0 auto; }
+  .places { gap: var(--sp-4); }
   .quiet-line { left: 12px; bottom: 12px; }
   .kept-mark { right: var(--sp-3); bottom: var(--sp-3); width: min(288px, calc(100vw - 24px)); }
 }

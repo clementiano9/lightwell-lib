@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { writeFileAtomic } from "./fsutil.ts";
 import { localDate } from "./ids.ts";
 import type { Paths } from "./paths.ts";
+import { TYPOGRAPHY } from "./schema.ts";
 
 // PRD 5.8. The generated block sits between two markers; whatever the owner wrote around it is never touched.
 export const PATCH_START = "<!-- lightwell:patch:start (generated; edit below the end marker) -->";
@@ -13,6 +14,9 @@ const DEFAULT_TAIL = "## Owner notes\n";
 const TYPE_WORDS = ["grotesque", "sans", "serif", "mono", "slab", "script", "wordmark", "heavy", "light", "condensed"];
 const WEIGHT_ONLY = new Set(["light"]);
 const CLUSTER_DE = 14;
+const NEUTRAL_CHROMA = 12;
+const MAX_NEUTRALS = 2;
+const MIN_FOR_RECURRENCE = 4;
 const MAX_AVOID = 5;
 const MAX_TYPE_PHRASES = 3;
 
@@ -29,6 +33,7 @@ interface Row {
   title: string;
   palette: string | null;
   mood: string | null;
+  tags: string | null;
   tags_owner: string | null;
   strips: string | null;
   used: number;
@@ -60,20 +65,40 @@ function hexToLab(hex: string): [number, number, number] {
 
 const dE = (a: [number, number, number], b: [number, number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-// Area-weighted palette: the first colour of a frame counts most, frames the owner pinned or used count double,
-// and colours closer than a visible step merge into the heaviest of them.
+interface Cluster {
+  hex: string;
+  lab: [number, number, number];
+  frames: number;
+  weight: number;
+}
+
+// A palette is judged by how many frames carry a colour, never by area, so page backgrounds do not win. At most two
+// neutrals, then the colours that recur across frames, the more saturated first at equal reach. Pinned or used frames count double.
 export function clusterPalette(frames: Array<{ palette: string[]; weight: number }>, max = 6): string[] {
-  const weights = new Map<string, number>();
-  for (const f of frames) f.palette.forEach((hex, i) => weights.set(hex.toLowerCase(), (weights.get(hex.toLowerCase()) ?? 0) + f.weight / (i + 1)));
-  const sorted = [...weights.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
-  const clusters: Array<{ hex: string; lab: [number, number, number]; weight: number }> = [];
-  for (const [hex, w] of sorted) {
+  const seenIn = new Map<string, number>();
+  for (const f of frames) for (const h of new Set(f.palette.map((x) => x.toLowerCase()))) seenIn.set(h, (seenIn.get(h) ?? 0) + f.weight);
+  // Colours closer than a visible step merge into the most frequent of them.
+  const clusters: Cluster[] = [];
+  const clusterOf = new Map<string, Cluster>();
+  for (const [hex] of [...seenIn].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))) {
     const lab = hexToLab(hex);
-    const hit = clusters.find((c) => dE(c.lab, lab) < CLUSTER_DE);
-    if (hit) hit.weight += w;
-    else clusters.push({ hex, lab, weight: w });
+    let hit = clusters.find((c) => dE(c.lab, lab) < CLUSTER_DE);
+    if (!hit) clusters.push((hit = { hex, lab, frames: 0, weight: 0 }));
+    clusterOf.set(hex, hit);
   }
-  return clusters.sort((a, b) => b.weight - a.weight || (a.hex < b.hex ? -1 : 1)).slice(0, max).map((c) => c.hex);
+  for (const f of frames) {
+    for (const c of new Set(f.palette.map((x) => clusterOf.get(x.toLowerCase())!))) {
+      c.frames++;
+      c.weight += f.weight;
+    }
+  }
+  const chroma = (c: Cluster) => Math.hypot(c.lab[1], c.lab[2]);
+  const by = (score: (c: Cluster) => number) => (a: Cluster, b: Cluster) => score(b) - score(a) || (a.hex < b.hex ? -1 : 1);
+  // With under four frames there is too little to recur in, so every colour counts.
+  const recur = frames.filter((f) => f.palette.length).length < MIN_FOR_RECURRENCE ? 1 : 2;
+  const neutrals = clusters.filter((c) => chroma(c) < NEUTRAL_CHROMA).sort(by((c) => c.weight)).slice(0, MAX_NEUTRALS);
+  const colours = clusters.filter((c) => chroma(c) >= NEUTRAL_CHROMA && c.frames >= recur).sort((a, b) => b.weight - a.weight || by(chroma)(a, b));
+  return [...neutrals, ...colours].slice(0, max).map((c) => c.hex);
 }
 
 export function typePhrases(notes: readonly string[], ownerTags: readonly string[]): string[] {
@@ -89,14 +114,14 @@ export function typePhrases(notes: readonly string[], ownerTags: readonly string
       bump(phrase);
     }
   }
-  for (const t of ownerTags) if (TYPE_WORDS.includes(t.toLowerCase())) bump(t.toLowerCase());
+  for (const t of ownerTags) if (TYPE_WORDS.includes(t.toLowerCase()) || TYPOGRAPHY.includes(t.toLowerCase())) bump(t.toLowerCase());
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, MAX_TYPE_PHRASES).map(([p]) => p);
 }
 
 function loadRows(db: Database, strip?: string): Row[] {
   const rows = db
     .query(
-      `SELECT f.uid, f.title, f.palette, f.mood, f.tags_owner, f.strips, f.used, f.not_this, fts.note AS note
+      `SELECT f.uid, f.title, f.palette, f.mood, f.tags, f.tags_owner, f.strips, f.used, f.not_this, fts.note AS note
          FROM frames f JOIN frames_fts fts ON fts.rowid = f.rowid ORDER BY f.uid`,
     )
     .all() as Row[];
@@ -133,9 +158,11 @@ export function computePatch(db: Database, opts: { strip?: string; now?: Date } 
     .join("; ");
 
   const owned = rows.filter((r) => r.note || list(r.tags_owner).length);
+  // The owner's own type words, and the typography tags any frame carries.
+  const typeTags = rows.flatMap((r) => [...new Set([...list(r.tags_owner), ...list(r.tags).filter((t) => TYPOGRAPHY.includes(t))])]);
   const type = typePhrases(
     owned.map((r) => r.note ?? ""),
-    owned.flatMap((r) => list(r.tags_owner)),
+    typeTags,
   ).join("; ");
 
   const date = localDate(opts.now ?? new Date());

@@ -94,7 +94,7 @@ Needs the owner's eye: whether 8 percent grain on fixed prints is right once rea
 
 | Moment | Intended feeling | Visual, motion and copy device |
 |---|---|---|
-| Clip | Finished, unburdened (EG-01) | A matte latent frame slides 6px up into the corner in 160ms, "kept · fresh" in meta type, holds 1.6s, fades in 400ms. No colour, no sound, no question. The optional "add a line" sliver trails in pencil italic and disappears if ignored. |
+| Clip | Finished, unburdened (EG-01) | A matte latent frame slides 6px up into the corner in 160ms, "kept · fresh" in meta type, holds 6s (1.6s before 2026-12-27), fades in 400ms. No colour, no sound, no question. The optional "add a line" sliver trails in pencil italic and disappears if ignored. |
 | Glance (the confirmation) | Trust that it is kept (EG-01, EG-02) | The mark is the same object as the frame that will appear on Fresh: same grey, same grain, same corner radius. Recognition later closes the loop. |
 | Return (open the table) | Anticipation, then calm (EG-03, EG-04) | One developed frame under "from the shelf" with the owner's note in pencil, then ledges. Fresh is labelled in lowercase ledge type like every other ledge, with no number. Nothing animates on open except the develop of frames that were latent last time, once, in 900ms. |
 | Loupe | Absorbed, unhurried (EG-04, EG-05) | The print grows from its ledge position into the loupe in 280ms; chrome crossfades in 180ms. Right column opens with the pencil note (title size, italic), then one line of swatches with the mood words, then groups and tags, then one closed disclosure, "about this frame", that holds the source, the file path with `copy path` and "processed on this Mac" (EG-07), with `let go` set apart at the foot. |
@@ -140,7 +140,7 @@ One character: the owner writing to himself in the margin of a contact sheet. Lo
 | Event | Duration | Easing | Property |
 |---|---|---|---|
 | Kept mark in | 160ms | ease-out | opacity 0 to 1, translateY 6px to 0 |
-| Kept mark hold | 1600ms | none | static |
+| Kept mark hold | 6000ms | none | static |
 | Kept mark out | 400ms | ease-out | opacity 1 to 0 |
 | Fixer note reveal (hover or focus-within) | 180ms | ease-out | opacity only |
 | Develop (latent to fixed, on open only) | 900ms | settle, cubic-bezier(0.2, 0.6, 0.2, 1) | filter saturate and contrast, opacity |
@@ -185,3 +185,34 @@ Do not
 ---
 
 **Next.** Step 8 evaluation: heuristic pass on the specimen screens against EG-01..09, a think-aloud on the real table once M0 renders real frames, and a contrast re-check on actual screenshots inside frames (imagery changes how the paper reads, per Albers).
+
+---
+
+## M8, 2026-12-25: pictures first, and clips that move
+
+Replaces in this file: the Return, Loupe, Sweep and Empty state rows of "Emotional arc" where they name removed words; the microcopy rows for the empty table's pencil line, the empty group, the empty sheets, the group fixer note and actions, the sweep opening and closing, and setup; and, in "Motion spec", "anything on a timer while the table is open" for clips only. Everything else on this page stands: the palette, the nine type roles, grain, finish as state.
+
+### Hierarchy
+
+1. **Size.** The lead is about half the window high, up from 360 px. A row is 204 px, up from 132 px (132 px under 760 px wide). The glass may be 1720 px wide, up from 1360 px. On the same library at 1440 x 900 the first screen is mostly pictures; before, the right half beside the lead was empty.
+2. **Edges.** The rows of the months end on the right edge, and the lead and Fresh share top and bottom. In Fresh and in a group row the edge cuts the last print, because the row goes on (corrected 2026-12-27). The order comes from alignment, so no rule, card or heading has to make it.
+3. **Face.** The voice face names a place (fresh, a group, a month, a settings section). The machine face names a property. A border round a word means you can change it; a word without one is only said. That difference replaces the headings "groups", "tags", "why here" and "closest".
+4. **Words last.** A word is there when it is his, a name, or a consequence.
+
+### Clip motion
+
+| Event | Duration | Property |
+|---|---|---|
+| Still to motion | 180 ms, `--dur-reveal` | opacity of the clip over its own still; the corner mark fades out in the same time |
+| Motion to still | 180 ms | the same, back to the still |
+| Clip to image page | 280 ms, `--dur-loupe` | the frame grows into place, and the clip goes on from the same moment |
+| Colour and light, clips control | 0 ms | the icon changes; nothing else moves |
+
+The still is the picture at one second, so a clip longer than two seconds starts at one second. Motion then begins from the picture already on screen, without a jump.
+
+### Do and do not, added
+
+- Do let a clip that plays carry no mark. Its motion is the mark.
+- Do keep the glass chip for the only words and icons that lie on a picture: put back, still clip, pause, link, failure.
+- Do not put a title, date, type or count under a picture on the Table, in Deep, a group or search.
+- Do not add a hover zoom, a progress bar or a duration to a clip.

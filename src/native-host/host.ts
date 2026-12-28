@@ -106,38 +106,52 @@ interface Extras {
   shot?: Buffer;
 }
 
+const CONTEXT_CAP = 300;
+
+// Where an image, link or video was seen: "<title> \u00b7 <address>". The title gives way; the address is never cut.
+function seenOn(title: string, pageUrl: string): string | undefined {
+  let address = pageUrl;
+  if (address.length > CONTEXT_CAP) address = address.split(/[?#]/)[0]!;
+  if (address.length > CONTEXT_CAP) address = /^https?:\/\/[^/]+/i.exec(address)?.[0] ?? "";
+  if (!address) return title || undefined;
+  const room = CONTEXT_CAP - address.length - 3;
+  const head = room > 0 ? title.slice(0, room).trim() : "";
+  return head ? `${head} \u00b7 ${address}` : address;
+}
+
 function toInput(kind: string, m: PageMessage): { input: IngestInput; extras: Extras } {
   const url = cap(m.url, 4096);
   const src = cap(m.src, 4096);
   const pageUrl = cap(m.page_url, 4096) || url;
   const title = cap(m.title, 300).trim();
   const base = { via: "extension" as const };
+  const context = seenOn(title, pageUrl);
   const fromTab = { app: "Chrome" };
+
+  let pageSource: string | undefined;
+  try {
+    pageSource = normalizeUrl(pageUrl);
+  } catch {
+    /* a page without a web address still has its picture or selection kept */
+  }
 
   if (kind === "selection") {
     const text = cap(m.text, TEXT_CAP);
     if (text.trim() === "") throw new CliError(EXIT.usage, "the selection is empty");
-    let sourceUrl: string | undefined;
-    try {
-      sourceUrl = normalizeUrl(pageUrl);
-    } catch {
-      /* a selection from a page without a web address is still kept */
-    }
-    return { input: { ...base, kind: "text", text, source: { ...fromTab, context: title.slice(0, 300) || undefined } }, extras: { sourceUrl } };
+    return { input: { ...base, kind: "text", text, source: { ...fromTab, context: title || undefined } }, extras: { sourceUrl: pageSource } };
   }
   if (kind === "image" && /^data:image\/[a-z0-9.+-]+;base64,/i.test(src)) {
     const comma = src.indexOf(",");
     const bytes = new Uint8Array(Buffer.from(src.slice(comma + 1), "base64"));
     const ext = /^data:image\/(png|jpeg|jpg|gif|webp|avif)/i.exec(src)?.[1]?.toLowerCase().replace("jpeg", "jpg") ?? "png";
     if (bytes.length === 0) throw new CliError(EXIT.usage, "the image is empty");
-    return { input: { ...base, kind: "file", bytes, ext, name: `image.${ext}`, source: { ...fromTab, context: pageUrl.slice(0, 300) || undefined } }, extras: {} };
+    return { input: { ...base, kind: "file", bytes, ext, name: `image.${ext}`, source: { ...fromTab, context } }, extras: { sourceUrl: pageSource } };
   }
   const target = kind === "image" || kind === "link" ? src || url : url;
   if (!target) throw new CliError(EXIT.usage, "nothing to keep: no address in the message");
   const shot = typeof m.shot_b64 === "string" && m.shot_b64 ? Buffer.from(m.shot_b64, "base64") : undefined;
-  const context = kind === "page" ? undefined : pageUrl.slice(0, 300) || undefined;
   return {
-    input: { ...base, kind: "url", url: target, source: { ...fromTab, context } },
+    input: { ...base, kind: "url", url: target, source: { ...fromTab, context: kind === "page" ? undefined : context } },
     extras: { title: kind === "page" ? title : undefined, shot: shot && isJpeg(shot) && shot.length <= MAX_SHOT_BYTES ? shot : undefined },
   };
 }

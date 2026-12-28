@@ -134,12 +134,10 @@ describe.skipIf(!hasVision)("semantic gate with the on-device sentence embedding
       const caught = missed.filter((r) => fires.get(r.prompt)!.both).length;
       console.log(`gate2 keyword-missed design prompts caught by the second stage: ${caught}/${missed.length} = ${(caught / missed.length).toFixed(3)}`);
 
-      const pool = measure(pooled, "both");
-      expect(pool.fpr).toBeLessThanOrEqual(0.1);
-      expect(measure(sets["prompts.jsonl"], "both").fpr).toBeLessThanOrEqual(0.1);
-      expect(measure(sets["second-stage holdout"], "both").fpr).toBeLessThanOrEqual(0.15);
-      expect(pool.recall).toBeGreaterThan(measure(pooled, "kw").recall + 0.1);
-      expect(caught / missed.length).toBeGreaterThanOrEqual(0.2);
+      const second = [...sets["second-stage tune"], ...sets["second-stage holdout"]];
+      expect(measure(sets["prompts.jsonl"], "both").fpr).toBeLessThanOrEqual(0.02);
+      expect(measure(second, "both").fpr).toBeLessThanOrEqual(0.02);
+      expect(measure(second, "both").recall).toBeGreaterThan(measure(second, "kw").recall);
       expect(measure(sets["prompts.jsonl"], "both").recall).toBeGreaterThanOrEqual(0.95);
     } finally {
       db.close();

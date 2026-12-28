@@ -1,4 +1,4 @@
-// @dr DR-01, DR-07, DR-08, DR-09
+// @dr DR-01, DR-07, DR-08, DR-09, DR-24
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,7 +7,7 @@ import { freePort, raw, startDaemonProcess } from "../daemon-helpers.ts";
 import { fixture, frameFiles, ROOT, sandbox, taste, type Sandbox } from "../helpers.ts";
 import { parseFrameText } from "../../src/core/frame.ts";
 
-const TASTE_DIST = join(ROOT, "dist", "taste");
+const TASTE_DIST = process.env.TASTE_BIN || join(ROOT, "dist", "taste");
 const SWIFT_DIR = join(ROOT, "swift", "app");
 const SETUP_DIR = join(SWIFT_DIR, "Setup");
 const SETUP_FIXTURES = join(ROOT, "tests", "fixtures", "setup");
@@ -395,7 +395,7 @@ describe("finding taste", () => {
     });
     procs.push(proc);
     expect(await proc.exited).toBe(0);
-    expect(readFileSync(log, "utf8")).toContain("add --via hotkey --json");
+    expect(readFileSync(log, "utf8")).toContain("add --via hotkey --json --no-thumb");
     expect(frameFiles(sb).length).toBe(0);
   });
 
@@ -470,6 +470,103 @@ describe("region capture (simulated file)", () => {
   test("a missing --file is a usage error", async () => {
     expect((await app(["--simulate", "capture-region", "--no-ui"])).code).toBe(2);
     expect((await app(["--simulate", "frobnicate", "--no-ui"])).code).toBe(2);
+  });
+});
+
+describe("the tile comes before the keep (DR-08)", () => {
+  const picture = () => fixture("dusk-grain.png");
+  const ofKind = (kind: string) => events().filter((e) => e.e === kind);
+
+  test("a slow add does not delay the tile; 'kept' is recorded only after it returns", async () => {
+    const stub = script("taste", `sleep 1\necho '{"uid":"u1","id":"i1","duplicate":false,"mark":{"label":"kept"}}'`);
+    const j = (await app(["--simulate", "capture-region", "--file", picture(), "--no-ui"], { TASTE_BIN: stub })).json();
+    expect(j.mark_ms).toBeLessThan(300);
+    expect(j.kept_ms).toBeGreaterThanOrEqual(1000);
+    expect(events().map((e) => e.e)).toEqual(["mark", "capture", "kept"]);
+    expect(ofKind("mark")[0]).toMatchObject({ via: "hotkey", ms: j.mark_ms, picture: true });
+  });
+
+  test("a failed keep has a tile and no 'kept'", async () => {
+    const j = (await app(["--simulate", "capture-region", "--file", picture(), "--no-ui"], { TASTE_TEST_FAIL_ADD: "1" })).json();
+    expect(j).toMatchObject({ kept: false, kept_ms: null, mark: "not kept, retrying" });
+    expect(ofKind("mark").length).toBe(1);
+    expect(ofKind("kept").length).toBe(0);
+  });
+
+  const five = () =>
+    ["dusk-grain.png", "rose-flat.png", "cool-clean.png", "night.png", "vivid.png"].flatMap((n) => ["--file", fixture(n)]);
+
+  test("several files are one `taste add`, one tile and one note", async () => {
+    const log = join(sb.state, "stub-args.log");
+    const stub = script("taste", `echo "$@" >> "${log}"\nexec "${TASTE_DIST}" "$@"`);
+    const j = (await app(["--simulate", "capture-files", ...five(), "--no-ui"], { TASTE_BIN: stub })).json();
+    expect(j).toMatchObject({ kept: true, mark: "kept · fresh", note: "5 files", via: "drop" });
+    expect(readFileSync(log, "utf8").trim().split("\n").length).toBe(1);
+    expect(frameFiles(sb).length).toBe(5);
+    expect(ofKind("mark").length).toBe(1);
+    expect(ofKind("kept")[0]).toMatchObject({ via: "drop", count: 5 });
+  });
+
+  test("one missing file among several is a failure that names how many, and the rest are kept", async () => {
+    const r = await app(["--simulate", "capture-files", "--file", picture(), "--file", join(sb.root, "gone.png"), "--no-ui"]);
+    expect(r.code).toBe(1);
+    expect(r.json()).toMatchObject({ kept: false, note: "1 of 2 not kept" });
+    expect(frameFiles(sb).length).toBe(1);
+    expect(ofKind("kept").length).toBe(0);
+  });
+
+  test("when every add fails, every file is queued", async () => {
+    await app(["--simulate", "capture-files", ...five(), "--no-ui"], { TASTE_TEST_FAIL_ADD: "1" });
+    expect(readdirSync(join(sb.state, "queue")).length).toBe(5);
+  });
+});
+
+describe("the source moment (DR-24)", () => {
+  const sourceOf = async (args: string[]) => {
+    await app([...args, "--no-ui"]);
+    return frame(frameFiles(sb)[0]!).source;
+  };
+  const inFolder = (...parts: string[]) => {
+    const dir = join(sb.root, ...parts);
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, "shot.png");
+    copyFileSync(fixture("night.png"), file);
+    return file;
+  };
+
+  test("the hotkey records the front app", async () => {
+    const s = await sourceOf(["--simulate", "capture-region", "--file", fixture("night.png"), "--front-app", "Figma"]);
+    expect(s).toMatchObject({ app: "Figma", context: "from Figma" });
+  });
+
+  test("a drop from Finder records the containing folder and no app", async () => {
+    // The sandbox sits under a temporary folder, which is never named, so this one is inside the repository's ignored dist/.
+    const dir = mkdtempSync(join(ROOT, "dist", "lw-folder-"));
+    try {
+      const file = join(dir, "shot.png");
+      copyFileSync(fixture("night.png"), file);
+      const s = await sourceOf(["--simulate", "capture-files", "--file", file, "--front-app", "Finder"]);
+      expect(s).toMatchObject({ app: null, context: `from ${dir.split("/").pop()}` });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("a temporary folder or the home folder is not named", async () => {
+    const s = await sourceOf(["--simulate", "capture-files", "--file", inFolder("drop"), "--front-app", "Finder"]);
+    expect(s).toMatchObject({ app: null, context: null });
+  });
+
+  test("no front app, no source", async () => {
+    expect(await sourceOf(["--simulate", "capture-region", "--file", fixture("night.png")])).toMatchObject({ app: null, context: null });
+  });
+
+  test("the app reads no window title", () => {
+    for (const f of readdirSync(SWIFT_DIR).filter((n) => n.endsWith(".swift"))) expect(readFileSync(join(SWIFT_DIR, f), "utf8")).not.toMatch(/kCGWindowName|CGWindowListCopyWindowInfo/);
+  });
+
+  test("'add a line' opens the image with the note asked for", () => {
+    expect(readFileSync(join(SWIFT_DIR, "Actions.swift"), "utf8")).toContain('openLightwell(route: "#/loupe/\\(uid)?note=1")');
   });
 });
 

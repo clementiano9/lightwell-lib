@@ -32,19 +32,19 @@ taste-library/
     hooks/ common.ts claude.ts codex.ts gemini.ts cursor.ts
     install/ claude.ts codex.ts gemini.ts cursor.ts agents-md.ts chrome.ts hotkey.ts raycast.ts finder.ts skill.ts merge-json.ts backup.ts manifest.ts
     native-host/host.ts   net/fetch.ts   log.ts   events.ts
-  swift/ vision/{main.swift,Transcribe.swift,Info.plist}  agent/{main.swift,Hotkeys.swift,Capture.swift,Mark.swift,Info.plist}
+  swift/ vision/{main.swift,Transcribe.swift,Info.plist}  app/{*.swift,Setup/*.swift,Info.plist}
   app/ index.html app.js router.js api.js base.css tokens.css grain.png views/*.js components/*.js
   extension/ manifest.json background.js lib/{message.js,mark.js} icons/
   integrations/ launchd/*.plist.tmpl  chrome/taste-native-host.sh  raycast/keep-in-lightwell.sh
                 macos/Keep in Lightwell.workflow/  ios/{README.md,sidecar.schema.json}
   templates/ skill/SKILL.md  agents-block.md
   seeds/ design-inspirations.notes.json
-  scripts/ sandbox.sh build.sh build-swift.sh build-agent.sh make-fixtures.sh make-demo-library.ts
+  scripts/ sandbox.sh build.sh build-swift.sh build-app.sh lib-sign.sh make-signing-identity.sh make-fixtures.sh make-demo-library.ts
            bench-{add,ingest,search,digest,hook,vision}.ts roundtrip.ts seed-test.ts seed-real.sh
            live-claude.sh live-codex.sh manifest-lint.ts skill-lint.ts tokens-check.ts recipe-lint.ts
            gate-real-prompts.ts dr-audit.ts dr-map.json gate-a.sh gate-b.sh gate-c.sh spikes/*
   tests/ unit/*.test.ts  e2e/*.test.ts  ui/*.test.mjs  golden/  fixtures/{images,pages,audio,video,bin,home,projects,import}/
-  dist/  (gitignored: taste, lightwell-vision, Lightwell Agent.app)
+  dist/  (gitignored: taste, lightwell-vision, Lightwell.app)
 ```
 
 ## 2. Milestones
@@ -471,6 +471,8 @@ dist/taste uninstall all --home "$FAKE_HOME" >/dev/null; rg -il lightwell "$FAKE
 
 ## 9. M6 Capture clients
 
+Note (2026-12-24): the setup overhaul of 2026-10-11 replaced `Lightwell Agent.app`, `scripts/build-agent.sh` and `--screenshot-inbox` with `Lightwell.app` and `scripts/build-app.sh`. The tasks below record what was planned and built. See `HANDOFF.md`.
+
 **M6-T1 Native messaging host** (DR-02, DR-26). Files: `src/native-host/host.ts`, `integrations/chrome/taste-native-host.sh`, `tests/e2e/native-host.test.ts`: length-prefixed (4-byte little-endian) page message to `dist/taste native-host chrome-extension://<id>/` gets `{"ok":true}` within 1,000 ms and a frame with `captured_via: extension`; another origin gets `{"ok":false,"error":"origin"}` and no frame; a 3 MB `shot_b64` is accepted; replies stay < 1 MB.
 ```
 bun test tests/e2e/native-host.test.ts                                         # -> 0 fail
@@ -558,7 +560,7 @@ scripts/seed-real.sh                                                           #
 
 ## 11. Verification plan
 
-An independent verifier agent (not the builder, no source edits) runs each gate from a clean checkout after `scripts/build.sh && scripts/build-swift.sh && scripts/build-agent.sh`, and writes `ux-steps/verification/build-gate-<a|b|c>.md` with one row per check (PASS, FAIL, SKIP with reason). `scripts/gate-<x>.sh` prints `CHECK <id> PASS|FAIL|SKIP <detail>` per line and `GATE <X> PASS` only with zero FAIL. A FAIL blocks the next milestones; SKIP is allowed only where stated.
+An independent verifier agent (not the builder, no source edits) runs each gate from a clean checkout after `scripts/build.sh && scripts/build-swift.sh && scripts/build-app.sh`, and writes `ux-steps/verification/build-gate-<a|b|c>.md` with one row per check (PASS, FAIL, SKIP with reason). `scripts/gate-<x>.sh` prints `CHECK <id> PASS|FAIL|SKIP <detail>` per line and `GATE <X> PASS` only with zero FAIL. A FAIL blocks the next milestones; SKIP is allowed only where stated.
 
 **Gate A (after M0-M2)**
 | Check | Source |
@@ -627,3 +629,52 @@ Verifier's own checks: (i) copy the real `~/.claude/settings.json`, `~/.claude.j
 | A12 | Owner edits in external editors never lose to daemon writes | M2-T5 race test, before any UI writes files | Daemon pauses writes to a frame for 5 s after any external change and merges per key |
 
 Top three by impact and uncertainty: A1, A2, A3.
+
+## 13. M8: requirement gaps and a quieter interface (2026-12-25)
+
+Source: Clement's message of 2026-12-25 and the gap report at commit a4d7416. The rules in section 0 apply. Nothing here is committed until Clement asks, and no builder installs anything on the real home folder.
+
+### 13.1 From cause to fix
+
+| Gap | Cause | Fix |
+|---|---|---|
+| P1 Claude Code gets references (DR-27) | The per-prompt hook spoke on every design-looking prompt, so Clement removed it. The same advice also sits in four places (CLAUDE.md block, skill, MCP instructions, session line). | Claude asks, Lightwell answers. The Claude install writes no prompt hook; `--every-prompt` is the opt-in, and a re-install without it never adds one. The block, skill and MCP texts say when to ask (deciding how something looks, once per task) and when not to (bugs, logic, small edits, a project with its own design system). The session card appears only for a folder that frames were kept for; the generic session line goes. Doctor calls this setup complete. |
+| P1 What leaves the Mac (DR-13) | `askCli` starts `claude` without passing through the network module. | Cloud calls through the CLI obey `TASTE_NET=deny` and are counted under the stage `cloud`. The image page shows the sent mark outside the closed section. A group can say never or always. Settings shows how many images were sent and when the last one was. |
+| P2 Search by meaning and likeness (DR-11, DR-20) | Vectors live only in the cache; `stuck` looks at frame files, which say the stage is done. | A vector-only backfill finds frames with no vector in the cache, after a rebuild and nightly. It never re-runs another stage, above all not the cloud one. Doctor warns while many are missing. |
+| P2 "Add a line" (DR-07) | The link opens the image without saying why. | The link carries a note flag and the note field takes focus. |
+| P2 For a project, source moment (DR-07, DR-24) | The API accepts both; no screen shows them. | One quiet "for" field and the context line on the image page. The hotkey records the front app's name as context, so the moment is kept without a question. |
+| P2 Mark within 300 ms (DR-08) | To be confirmed in `swift/app`: drops and Finder draw the mark after `taste add` returns. | The tile appears at once with the file's own thumbnail and says "kept" only when the file is written. |
+| P2 Type filter, all results (DR-20) | The API stops at 50 and has no offset. | `offset`, `total` and `types` on the search API; a type filter and endless scroll in Deep. |
+| P2 Style guide (DR-34) | It averages area, so page backgrounds win; it ignores typography tags. | At most two neutrals, then the colours that recur across frames, weighted by chroma; type from typography tags; a line without evidence is left out. |
+| P2 Prompt recognition (DR-27) | The 95% recall target rewards firing. | For the opt-in hook and the other tools, a false alarm costs more than a miss: at most 2% false alarms on the fixtures, at most one sheet per session, silence when nothing is close. |
+| P3 Groups stay put (DR-19) | Every night the groups are cut again from nothing. | An automatic group keeps its place and name while at least 4 members still fit; new groups only fill free places. |
+| P3 Tags, palette and mood explain themselves and can be edited (DR-17) | The reason stores the source; palette and mood have no owner key. | New tags store what was seen. Mood and palette accept owner edits that later enrichment keeps. |
+| P3 Full media failure (DR-14) | The failure goes to the log only. | The frame reports fetching, failed with a reason, or kept. |
+
+The three P3 items were picked because each is a Must requirement met on ordinary days: groups shape the home screen, tags drive search, and a silent failure breaks trust in "kept".
+
+### 13.2 Contract between the core and the web app
+
+- `GET /api/search?q&type&limit&offset` returns `{results, total, types}`. `limit` is 1 to 100. `total` counts every match for the query and type. `types` is `{type: count}` for the query without the type filter. Pages never overlap.
+- `PATCH /api/clips/:uid` also accepts `mood: string[]` (at most 4) and `palette: string[]` (hex, at most 6). The frame then carries `mood_by: "owner"` or `palette_by: "owner"`. `null` returns the field to automatic.
+- `GET /api/projects` returns `{items: string[]}`: the values of `for` in use, most recent first.
+- Frame JSON gains `full_media: {status: "none"|"fetching"|"failed"|"kept", reason?: string}`. `reason` is a plain phrase that can be shown as is.
+- Frame JSON `tags_why[tag]` is a phrase a person can read, such as "bold slab letters fill the poster" or, for older tags, "Claude chose this as the style".
+- Groups gain `cloud: null | "on" | "off"`, set with `PATCH /api/strips/:slug {cloud}`. `off` always wins; `on` counts as on for the members; both need the cloud model on in Settings before anything is sent.
+- `GET /api/doctor` gains `sent: {total: number, last_at: string|null}` and `vectors: {have: number, want: number}`.
+- `#/loupe/<uid>?note=1` (and `#/f/<uid>?note=1`) opens an image with the note focused. Native clients link to it.
+
+### 13.3 Work packages and file ownership
+
+| WP | Files | Teammate |
+|---|---|---|
+| A, AI tools | `src/hooks`, `src/digest`, `src/install`, `src/mcp`, `templates`, their tests | engineer |
+| B, core | `src/core`, `src/enrich`, `src/search`, `src/daemon`, `src/net`, `src/cache`, their tests | engineer |
+| C, Mac capture | `swift`, `extension`, `src/native-host`, `src/cli/commands/add.ts`, their tests | engineer |
+| D, interface | `ux-steps` steps 5 to 8 and the design system, then `app` and `tests/ui` | designer |
+
+### 13.4 Done when
+
+- The type check and the unit, end-to-end and browser tests pass. A failure that existed before is named as such.
+- Before and after pictures exist for the Table, image page, Deep, search and Settings.
+- `ux-steps/DECISIONS.md` records each changed decision, and PRD, README, HANDOFF and OWNER_STEPS agree with the code.

@@ -117,7 +117,10 @@ export function stripPath(paths: Paths, slug: string): string {
 export function readStrip(paths: Paths, slug: string): StripFile | null {
   try {
     const { data, body } = parseDoc(readFileSync(stripPath(paths, slug), "utf8"));
-    return { fm: data as FM, body };
+    const fm = data as FM;
+    // YAML reads a plain on or off as a boolean.
+    if (typeof fm.cloud === "boolean") fm.cloud = fm.cloud ? "on" : "off";
+    return { fm, body };
   } catch {
     return null;
   }

@@ -4,6 +4,9 @@ import { browseFrames } from "../../core/browse.ts";
 import { clipJson } from "../../core/clip.ts";
 import { applyClipPatch, parseClipPatch, stripsNeeded } from "../../core/clip-patch.ts";
 import { ensureStrip } from "../../core/edit.ts";
+import { groupCloud } from "../../core/group-cloud.ts";
+import { fullMediaDone, fullMediaFailed, fullMediaStarted, fullMediaStatus } from "../../core/fullmedia-status.ts";
+import { restorePalette } from "../../enrich/restore-palette.ts";
 import { CliError, EXIT } from "../../core/errors.ts";
 import { readFrameFile, updateFrameFile } from "../../core/frame.ts";
 import { ingest, parseVia, sniffImageExt, type IngestInput } from "../../core/ingest.ts";
@@ -185,6 +188,17 @@ export const routes: Route[] = [
   },
   {
     method: "GET",
+    pattern: "/api/projects",
+    handler: ({ d }) => {
+      d.syncIfStale();
+      const rows = d.db
+        .query("SELECT for_project AS p FROM frames WHERE for_project IS NOT NULL AND for_project != '' GROUP BY for_project ORDER BY max(captured_at) DESC, for_project")
+        .all() as Array<{ p: string }>;
+      return json({ items: rows.map((r) => r.p) });
+    },
+  },
+  {
+    method: "GET",
     pattern: "/api/clips/:uid",
     handler: ({ d, params }) => {
       const file = fileForRef(d, params.uid!);
@@ -204,11 +218,17 @@ export const routes: Route[] = [
         before = { note: doc.fm.note, auto: (doc.fm.tags ?? []).filter((t: string) => !(doc.fm.tags_owner ?? []).includes(t)) };
         applyClipPatch(doc, patch, d.now());
       });
+      let saved = res;
+      if (patch.palette === null && !res.fm.palette) {
+        await restorePalette(d.paths, file);
+        saved = { ...res, ...readDoc(file) };
+      }
       d.indexRel(frameRel(basename(file, ".md")));
       d.onLibraryChanged();
+      if (patch.strips_add?.length && groupCloud(d.paths).size) d.queueFrames([frameRel(basename(file, ".md"))]);
       if (patch.note && !before.note) d.emit("note_added", { uid: res.fm.uid });
       for (const t of patch.tags_remove ?? []) if (before.auto.includes(t)) d.emit("tag_removed", { uid: res.fm.uid, by_auto: true });
-      return json(clipJson(d.paths, file, res.fm, res.body));
+      return json(clipJson(d.paths, file, saved.fm, saved.body));
     },
   },
   {
@@ -221,9 +241,19 @@ export const routes: Route[] = [
       const enrich = d.enricher;
       if (!enrich?.fullMedia) return fail(501, "unavailable", "full media needs the enrichment pipeline, which is not built into this daemon");
       const rel = frameRel(basename(file, ".md"));
+      const { fm } = readDoc(file);
+      const uid = String(fm.uid);
+      if (fullMediaStatus(d.paths, fm).status === "fetching") return json({ queued: true }, 202);
+      fullMediaStarted(d.paths, uid);
       void enrich.fullMedia(d.paths, rel).then(
-        () => d.indexRel(rel),
-        (e) => d.log(`full media for ${rel} failed: ${(e as Error).message}`),
+        () => {
+          fullMediaDone(d.paths, uid);
+          d.indexRel(rel);
+        },
+        (e) => {
+          fullMediaFailed(d.paths, uid, e);
+          d.log(`full media for ${rel} failed: ${(e as Error).message}`);
+        },
       );
       return json({ queued: true }, 202);
     },

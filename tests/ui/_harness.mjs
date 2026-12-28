@@ -12,6 +12,8 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..")
 export const CHROME = process.env.LW_CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const BUN = process.env.BUN || join(process.env.HOME ?? "", ".bun", "bin", "bun");
 const BUN_BIN = existsSync(BUN) ? BUN : "bun";
+// LW_TASTE=/path/to/taste runs the daemon and the CLI from a built binary instead of the sources.
+const TASTE_CMD = process.env.LW_TASTE ? [process.env.LW_TASTE] : null;
 export const SHOTS = join(ROOT, "ux-steps", "verification");
 
 const freePort = () =>
@@ -85,7 +87,8 @@ export async function startApp({ frames = 120, extra = null, env: extraEnv = {},
     ...(enrich ? {} : { TASTE_NO_ENRICH: "1" }),
     ...extraEnv,
   });
-  const cli = (...args) => spawnSync(BUN_BIN, [join(ROOT, "src", "cli", "main.ts"), ...args], { cwd: ROOT, env, encoding: "utf8" });
+  const [exe, ...pre] = TASTE_CMD ?? [BUN_BIN, join(ROOT, "src", "cli", "main.ts")];
+  const cli = (...args) => spawnSync(exe, [...pre, ...args], { cwd: ROOT, env, encoding: "utf8" });
 
   if (!empty) {
     const made = spawnSync(BUN_BIN, [join(ROOT, "scripts", "make-demo-library.ts"), "--n", String(frames)], { cwd: ROOT, env, encoding: "utf8" });
@@ -98,7 +101,7 @@ export async function startApp({ frames = 120, extra = null, env: extraEnv = {},
   }
   extra?.({ ...dirs, env, cli });
 
-  const proc = spawn(BUN_BIN, [join(ROOT, "src", "cli", "main.ts"), "daemon", "run"], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
+  const proc = spawn(exe, [...pre, "daemon", "run"], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
   let logs = "";
   proc.stdout.on("data", (c) => (logs += c));
   proc.stderr.on("data", (c) => (logs += c));
@@ -201,6 +204,12 @@ export async function go(page, hash) {
     location.hash = h;
   }, hash);
   await page.waitForTimeout(120);
+}
+
+// The colour and light sliders lie in a panel behind their button.
+export async function openDials(page) {
+  if (await page.locator("#dials").isHidden()) await page.locator("#light-btn").click();
+  await page.locator("[data-dial=temperature]").waitFor();
 }
 
 export async function shot(page, name) {

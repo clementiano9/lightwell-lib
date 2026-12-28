@@ -1,4 +1,4 @@
-// Hash routes. #/table  #/deep  #/deep?q=  #/loupe/<uid>  #/f/<uid>  #/sheets  #/sheets/<id>  #/sweep
+// Hash routes. #/table  #/deep  #/deep?q=&type=  #/loupe/<uid>[?note=1]  #/f/<uid>  #/sheets  #/sheets/<id>  #/sweep
 //              #/group/<slug>  #/settings  #/settings/<section>  #/setup  #/setup/<step>
 export function parse(hash = location.hash) {
   const raw = (hash || "#/table").replace(/^#/, "");
@@ -21,7 +21,7 @@ function safeDecode(s) {
 
 export const hashFor = {
   table: () => "#/table",
-  deep: (q) => (q ? `#/deep?q=${encodeURIComponent(q)}` : "#/deep"),
+  deep: (q, type) => (q ? `#/deep?q=${encodeURIComponent(q)}${type ? `&type=${type}` : ""}` : "#/deep"),
   loupe: (uid) => `#/loupe/${encodeURIComponent(uid)}`,
   sheets: (id) => (id ? `#/sheets/${encodeURIComponent(id)}` : "#/sheets"),
   sweep: () => "#/sweep",

@@ -2,6 +2,7 @@ import { syncCache } from "../../cache/indexer.ts";
 import { runDoctor } from "../../core/doctor.ts";
 import { json, type Route } from "../http.ts";
 import { rebuildDerived } from "../derived.ts";
+import { runBackfill } from "../timers.ts";
 
 export const routes: Route[] = [
   {
@@ -21,6 +22,7 @@ export const routes: Route[] = [
       const sync = syncCache(d.db, d.paths, { touch: true });
       rebuildDerived(d);
       d.wakeWorker();
+      if (full) void runBackfill(d);
       return json({
         frames: sync.total,
         indexed: sync.indexed,

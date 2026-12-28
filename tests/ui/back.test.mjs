@@ -31,16 +31,15 @@ describe("back control", () => {
   });
 
   const views = [
-    ["loupe", () => `#/loupe/${uid}`, "#loupe .back", ".loupe-media"],
+    ["loupe", () => `#/loupe/${uid}`, "#loupe .back", ".loupe-bar"],
     ["sweep", () => "#/sweep", "[data-view=sweep] .back", "[data-view=sweep] .page-title"],
     ["group", () => "#/group/dusk-and-grain", "[data-view=group] .back", "[data-view=group] .group-head"],
-    ["settings", () => "#/settings/library", "[data-view=settings] .back", "[data-view=settings] .page-title"],
     ["deep", () => "#/deep", "#deep .back", "#deep .deep-rest"],
     ["setup", () => "#/setup/ai-tools", "[data-view=setup] .back", "[data-view=setup] .setup-body > *:first-child"],
   ];
 
   for (const width of [1280, 390]) {
-    test(`on the Loupe, the Sweep and a Group the chevron sits within 1 px of the content edge, and so do Settings, Deep and Setup, at ${width} px`, async () => {
+    test(`on the Loupe, the Sweep and a Group the chevron sits within 1 px of the content edge, and so do Deep and Setup, at ${width} px`, async () => {
       const { page, context } = await openApp(browser, app, { viewport: { width, height: width === 390 ? 844 : 900 } });
       for (const [name, hash, back, content] of views) {
         await go(page, hash());
@@ -73,7 +72,7 @@ describe("back control", () => {
     });
 
   for (const width of [1280, 390]) {
-    test(`the Back control is 16 px from the top and 24 px above the next block on every view, at ${width} px`, async () => {
+    test(`the Back control is 16 px from the top on every view, and 24 px above the next block on the Sweep and a Group, at ${width} px`, async () => {
       const { page, context } = await openApp(browser, app, { viewport: { width, height: width === 390 ? 844 : 900 } });
       const seen = {};
       for (const [name, hash, back] of views.filter(([n]) => n !== "setup")) {
@@ -92,38 +91,32 @@ describe("back control", () => {
       for (const [name, p] of Object.entries(seen)) {
         assert.ok(Math.abs(p.top - 16) <= 1, `${name}: ${p.top}px from the top`);
         assert.equal(Math.round(p.height), 34, `${name}: ${p.height}px high`);
-        // Deep's following block carries its own top margin; on a phone the Group's actions and the Loupe's step control wrap onto a second row
-        if (name === "deep" || (width === 390 && (name === "group" || name === "loupe with steps"))) continue;
+        // Deep and the image page have a bar of a fixed 66 px, and the picture is centred in what is left
+        if (name !== "sweep" && name !== "group") continue;
         assert.ok(Math.abs(p.gap - 24) <= 1, `${name}: ${p.gap}px above the next block`);
       }
       await context.close();
     });
   }
 
-  for (const [width, steps] of [[390, false], [390, true], [1280, false]]) {
-    test(`the Loupe's kept date ends on the content edge and shares the Back row, at ${width} px ${steps ? "with" : "without"} the step control`, async () => {
+  for (const width of [390, 1280]) {
+    test(`the image page's step control ends on the content edge and shares the Back row, and a lone image has none, at ${width} px`, async () => {
       const { page, context } = await openApp(browser, app, { viewport: { width, height: width === 390 ? 844 : 900 } });
-      if (steps) {
-        await page.locator("[data-ledge=pinned] button.frame").nth(1).click();
-        await page.waitForSelector("#loupe .loupe-step");
-      } else {
-        await go(page, `#/loupe/${uid}`);
-      }
-      await page.waitForSelector("#loupe .loupe-kept");
+      await go(page, `#/loupe/${uid}`);
+      await page.waitForSelector("#loupe .back");
+      assert.equal(await page.locator("#loupe .loupe-step").count(), 0);
+      await go(page, "#/table");
+      await page.locator("[data-ledge=pinned] button.frame").nth(1).click();
+      await page.waitForSelector("#loupe .loupe-step");
       await page.waitForTimeout(400);
       const m = await page.evaluate(() => {
-        const back = document.querySelector("#loupe .back").getBoundingClientRect();
-        const kept = document.querySelector("#loupe .loupe-kept").getBoundingClientRect();
-        const grid = document.querySelector("#loupe .loupe-grid").getBoundingClientRect();
-        const next = grid.top - back.bottom;
-        return { backCentre: back.top + back.height / 2, keptCentre: kept.top + kept.height / 2, keptRight: kept.right, edge: grid.right, gap: next, steps: Boolean(document.querySelector("#loupe .loupe-step")) };
+        const mid = (e) => (e.getBoundingClientRect().top + e.getBoundingClientRect().bottom) / 2;
+        const svg = document.querySelector("#loupe [data-step=next] svg").getBoundingClientRect();
+        const back = document.querySelector("#loupe .back");
+        return { ink: svg.left + (svg.width / 20) * 13.1, edge: document.querySelector("#loupe .loupe-bar").getBoundingClientRect().right, off: Math.abs(mid(document.querySelector("#loupe .loupe-step")) - mid(back)) };
       });
-      assert.equal(m.steps, steps);
-      assert.ok(Math.abs(m.keptRight - m.edge) <= 1, `the date ends at ${m.keptRight}, the content at ${m.edge}`);
-      if (!(steps && width === 390)) {
-        assert.ok(Math.abs(m.keptCentre - m.backCentre) <= 1, `the date is ${Math.abs(m.keptCentre - m.backCentre)}px off the Back row`);
-        assert.ok(Math.abs(m.gap - 24) <= 1, `${m.gap}px between Back and the print`);
-      }
+      assert.ok(Math.abs(m.ink - m.edge) <= 8, `the chevron ends at ${m.ink}, the content at ${m.edge}`);
+      assert.ok(m.off <= 1, `${m.off}px off the Back row`);
       await context.close();
     });
   }
@@ -142,13 +135,16 @@ describe("back control", () => {
     for (const [name, hash] of views) {
       await go(page, hash());
       await page.waitForTimeout(500);
+      // Setup and Settings run their checks first, which takes longer on a busy machine.
+      await page.waitForFunction(() => [...document.querySelectorAll("a, button")].some((e) => /^back\b/i.test(e.getAttribute("aria-label") ?? e.textContent.trim()) && e.getBoundingClientRect().width), null, { timeout: 15_000 }).catch(() => {});
       const found = await page.evaluate(() =>
         [...document.querySelectorAll("a, button")]
-          .filter((e) => /^back\b/i.test(e.textContent.trim()) && e.getBoundingClientRect().width)
+          .filter((e) => /^back\b/i.test(e.getAttribute("aria-label") ?? e.textContent.trim()) && e.getBoundingClientRect().width)
           .map((e) => {
             const cs = getComputedStyle(e);
             return {
               text: e.textContent.trim(),
+              name: e.getAttribute("aria-label"),
               cls: e.className,
               tag: e.tagName.toLowerCase(),
               icon: e.querySelector("svg use")?.getAttribute("href"),
@@ -164,7 +160,8 @@ describe("back control", () => {
       assert.ok(found.length >= 1, `${name} has a back link`);
       for (const b of found) {
         seen++;
-        assert.match(b.text, /^back( to (the table|deep|sheets|the group|the sweep))?$/, `${name}: ${b.text}`);
+        assert.match(b.text, /^(table|deep|search|sheets|group|sweep|back)$/, `${name}: ${b.text}`);
+        assert.match(b.name, /^Back (a step|to (the table|Deep|the search|Sheets|the group|the sweep))$/, `${name}: ${b.name}`);
         assert.equal(b.cls, "back", `${name}: ${b.text} is the Back control and nothing else`);
         assert.equal(b.icon, "#i-back");
         assert.equal(b.borders, "0px 0px 0px 0px");
@@ -187,8 +184,8 @@ describe("back control", () => {
   });
 
   test("hover and focus change colour and ring only: the control and its chevron do not move", async () => {
-    const { page, context } = await openApp(browser, app, { hash: "#/settings/library" });
-    const back = page.locator("[data-view=settings] .back");
+    const { page, context } = await openApp(browser, app, { hash: "#/sweep" });
+    const back = page.locator("[data-view=sweep] .back");
     await back.waitFor();
     const rest = await back.evaluate((e) => ({ box: JSON.stringify(e.getBoundingClientRect()), ink: e.querySelector("svg").getBoundingClientRect().left, color: getComputedStyle(e).color, ring: getComputedStyle(e).outlineStyle }));
     assert.equal(rest.ring, "none");
@@ -201,7 +198,7 @@ describe("back control", () => {
     assert.equal(hover.bg, "rgba(0, 0, 0, 0)");
     assert.equal(hover.borders, "0px");
     await page.mouse.move(700, 600);
-    for (let i = 0; i < 20 && !(await page.evaluate(() => document.activeElement?.classList.contains("back"))); i++) await page.keyboard.press("Tab");
+    for (let i = 0; i < 20 && !(await page.evaluate(() => document.activeElement?.classList.contains("back"))); i++) await page.keyboard.press("Shift+Tab");
     const focus = await back.evaluate((e) => ({ box: JSON.stringify(e.getBoundingClientRect()), ink: e.querySelector("svg").getBoundingClientRect().left, style: getComputedStyle(e).outlineStyle, width: getComputedStyle(e).outlineWidth, offset: getComputedStyle(e).outlineOffset, color: getComputedStyle(e).outlineColor, visible: e.matches(":focus-visible") }));
     assert.equal(focus.box, rest.box);
     assert.equal(focus.ink, rest.ink);
@@ -219,8 +216,8 @@ describe("back control", () => {
   });
 
   test("the hit area is 44 px high and wide though the control is smaller, and it adds no layout", async () => {
-    const { page, context } = await openApp(browser, app, { hash: "#/settings/library" });
-    const back = page.locator("[data-view=settings] .back");
+    const { page, context } = await openApp(browser, app, { hash: "#/sweep" });
+    const back = page.locator("[data-view=sweep] .back");
     await back.waitFor();
     const r = await back.evaluate((e) => {
       const b = e.getBoundingClientRect();
@@ -245,7 +242,9 @@ describe("back control", () => {
         await go(page, hash());
         await page.waitForSelector(back);
         await page.waitForTimeout(500);
-        for (let i = 0; i < 25 && !(await page.evaluate(() => document.activeElement?.classList.contains("back"))); i++) await page.keyboard.press("Tab");
+        // the image page's heading comes before its Back control, the Sweep's and a Group's title after it
+        const key = name === "loupe" ? "Tab" : "Shift+Tab";
+        for (let i = 0; i < 25 && !(await page.evaluate(() => document.activeElement?.classList.contains("back"))); i++) await page.keyboard.press(key);
         assert.equal(await page.evaluate(() => document.activeElement?.classList.contains("back")), true, `${name}: Tab reaches the back control`);
         bad[name] = serious(await axeRun(page));
       }

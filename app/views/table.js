@@ -1,13 +1,13 @@
 import { get, pages, qs } from "../api.js";
-import { probe } from "../aspect.js";
+import { aspectOf, probe } from "../aspect.js";
 import { frameItem, noteFinishes, refinish } from "../components/frame.js";
-import { h, icon } from "../dom.js";
-import { isFresh, shortDate, sourceHost } from "../fmt.js";
+import { h, icon, iconButton } from "../dom.js";
+import { contextOf, isFresh, sourceHost } from "../fmt.js";
 import { emit, local, remember } from "../store.js";
 
 const WEEK = 7 * 86_400_000;
 const FRESH_MAX = 24;
-const FACE_MAX = 18;
+const FACE_MAX = 24;
 const PUTBACK_MS = 60 * 86_400_000;
 export const TABLE_PINS = 7;
 
@@ -43,7 +43,7 @@ async function groupFace(strip) {
   return { strip, members, tags };
 }
 
-// Before anything is pinned the two largest groups lie on the table as rows with a quiet way to pin them. Composed once per visit.
+// Before anything is pinned the two largest groups lie on the table with their pin in view. Composed once per visit.
 async function offerGroups(candidates, shown) {
   const sized = await Promise.all(candidates.map(groupFace));
   return sized
@@ -100,8 +100,8 @@ export async function composeTable() {
 
   const visible = [lead, ...fresh, ...rows.flatMap((r) => r.face), ...offered.flatMap((r) => r.face)].filter(Boolean);
   noteFinishes(visible);
-  // Only what shows without scrolling sideways is waited for; the rest settles as its pictures load.
-  await probe([lead, ...fresh.slice(0, 10), ...rows.flatMap((r) => r.face.slice(0, 8)), ...offered.flatMap((r) => r.face.slice(0, 8))].filter(Boolean), 300);
+  // Ratios decide the rows, so everything near the top is measured before it is laid out.
+  await probe([lead, ...fresh, ...rows.flatMap((r) => r.face), ...offered.flatMap((r) => r.face)].filter(Boolean), 300);
 
   return {
     known: new Set([...recent.items.map((f) => f.uid), ...faces.flatMap((g) => g.members.map((m) => m.uid)), ...offered.flatMap((g) => g.members.map((m) => m.uid))]),
@@ -121,145 +121,105 @@ export async function composeTable() {
 
 // ---------------------------------------------------------------- render
 
-const swatch = (hex) => h("span", { class: "sw", role: "img", "aria-label": `colour ${hex.replace("#", "")}`, title: hex.replace("#", ""), style: { background: hex } });
-
-export function palette(f) {
-  return h("span", { class: "pal" }, (f.palette ?? []).slice(0, 5).map(swatch));
+// The owner's words when there are any, then the moment it was kept, and otherwise nothing.
+function caption(data) {
+  const { lead } = data;
+  if (data.total === 1 && isFresh(lead)) return h("p", { class: "note", dataset: { note: "" } }, "The first one is in.");
+  const { text } = contextOf(lead);
+  return [
+    lead.note ? h("p", { class: "note", dataset: { note: "" }, title: lead.note.length > 140 ? lead.note : null }, lead.note) : null,
+    text ? h("p", { class: `${lead.note ? "meta" : "label"} lead-source`, dataset: { moment: "" } }, text) : null,
+  ];
 }
 
 function leadSection(data, actions) {
   const { lead, leadLabel, putBack } = data;
   const sec = h("section", { class: "lead", dataset: { shelf: "" }, "aria-labelledby": "lead-h" });
-  sec.append(h("h2", { class: "label", id: "lead-h" }, leadLabel));
-  const grid = h("div", { class: "lead-grid" });
-  const frameBox = h("ul", { class: "lead-frame", role: "list", "aria-label": leadLabel });
-  if (putBack) {
-    frameBox.append(h("li", {}, h("div", { class: "lead-slot", style: { "--ar": 1.5 } })));
-    grid.append(frameBox, h("div", { class: "lead-words" }, h("p", { class: "note", dataset: { note: "" } }, "Put back. Another one next time.")));
-    sec.append(grid);
-    return sec;
+  const head = h("div", { class: "lead-head" }, [h("h2", { class: "vh", id: "lead-h" }, leadLabel), ...(putBack ? [] : [caption(data)].flat())]);
+  const list = h("ul", { class: "lead-frame", role: "list", "aria-label": leadLabel });
+  if (putBack) list.append(h("li", { class: "frame-item", dataset: { ar: aspectOf(lead) } }, h("div", { class: "lead-slot note", dataset: { note: "" } }, "Another one next time.")));
+  else {
+    const li = frameItem(lead, { row: "lead" });
+    if (data.total > 1) li.append(iconButton("drawer", "Put back", () => actions.putBack(lead), { class: "s on-print putback", dataset: { act: "putback" } }));
+    list.append(li);
   }
-  frameBox.append(frameItem(lead, { row: "lead" }));
-  const words = h("div", { class: "lead-words" });
-  if (data.total === 1 && isFresh(lead)) {
-    words.append(h("p", { class: "note", dataset: { note: "" } }, "The first one is in. It will have its colour by the time I look again."));
-  } else {
-    if (lead.note) words.append(h("p", { class: "note", dataset: { note: "" } }, lead.note));
-    const moment = lead.source?.context || (sourceHost(lead) ? `from ${sourceHost(lead)}` : "");
-    words.append(h("p", { class: "meta lead-source" }, [moment, shortDate(lead.captured_at)].filter(Boolean).join(" · ")));
-    if (lead.state === "fixed") {
-      if (lead.palette?.length) words.append(palette(lead));
-      if (lead.mood?.length) words.append(h("p", { class: "meta" }, lead.mood.join(" · ")));
-    }
-    words.append(
-      h("p", { class: "lead-actions" }, [
-        h("button", { type: "button", class: "link", onclick: () => actions.open(lead.uid) }, "open"),
-        data.total > 1 ? h("button", { type: "button", class: "link", dataset: { act: "putback" }, onclick: () => actions.putBack(lead) }, "put back") : null,
-      ]),
-    );
-  }
-  grid.append(frameBox, words);
-  sec.append(grid);
+  sec.append(head, list);
   return sec;
-}
-
-function lastVisitWord(iso) {
-  if (!iso) return null;
-  const d = new Date(iso);
-  const days = Math.floor((Date.now() - d.getTime()) / 86_400_000);
-  if (days <= 0) return "earlier today";
-  if (days === 1) return "yesterday";
-  if (days < 7) return d.toLocaleDateString("en-GB", { weekday: "long" });
-  return shortDate(iso);
 }
 
 function freshSection(data) {
-  const sec = h("section", { class: "ledge", dataset: { ledge: "fresh" }, "aria-labelledby": "h-fresh" });
-  const head = h("div", { class: "ledge-head" }, h("h2", { class: "ledge-name", id: "h-fresh" }, "fresh"));
-  const developed = data.fresh.some((f) => f.state === "fixed");
-  const since = developed ? lastVisitWord(data.lastVisit) : null;
-  if (since) head.append(h("div", { class: "fixer", dataset: { fixer: "" } }, h("span", {}, `developed since ${since}`)));
-  const row = h("ul", { class: "row", role: "list", "aria-label": "Fresh, kept since my last visit" }, data.fresh.map((f) => frameItem(f, { row: "fresh" })));
-  if (data.hasMore) row.append(h("li", { class: "row-end" }, h("a", { href: "#/deep" }, "earlier ones are in Deep")));
-  sec.append(head, row);
-  return sec;
-}
-
-export function groupSection(g, actions, index) {
-  const { strip, face, tags } = g;
-  const id = `h-${strip.slug}`;
-  const sec = h("section", { class: "ledge", dataset: { ledge: "pinned", strip: strip.slug }, "aria-labelledby": id });
-  const why = strip.fixer || null;
-  const fixer = h("div", { class: "fixer", dataset: { fixer: "" } }, [
-    why ? h("span", { class: "why", dataset: { why: "" } }, why) : null,
-    tags.length ? h("span", { class: "tags-line" }, tags.join(" · ")) : null,
-    h("button", { type: "button", class: "link", dataset: { act: "rename" }, "aria-label": `rename ${strip.title}`, onclick: (e) => actions.rename(strip, sec, e.currentTarget) }, "rename"),
-    h("button", { type: "button", class: "link", dataset: { act: "regroup" }, "aria-label": `regroup ${strip.title}`, onclick: () => actions.regroup(strip) }, "regroup"),
-    h("button", { type: "button", class: "link", dataset: { act: "unpin" }, "aria-label": `unpin ${strip.title}`, onclick: () => actions.unpin(strip, sec) }, "unpin"),
+  return h("section", { class: "ledge", dataset: { ledge: "fresh" }, "aria-labelledby": "h-fresh" }, [
+    h("div", { class: "ledge-head" }, h("h2", { class: "ledge-name", id: "h-fresh" }, "fresh")),
+    h("ul", { class: "wall row", role: "list", "aria-label": "Fresh, kept since my last visit" }, data.fresh.map((f) => frameItem(f, { row: "fresh" }))),
   ]);
-  const name = h("h2", { class: "ledge-name", id, dataset: { order: index } }, h("a", { href: `#/group/${encodeURIComponent(strip.slug)}`, class: "ledge-link" }, strip.title));
-  sec.append(h("div", { class: "ledge-head", dataset: { head: "" } }, [name, fixer]));
-  if (face.length) {
-    sec.append(h("ul", { class: "row", role: "list", "aria-label": `${strip.title}, pinned group` }, face.map((f) => frameItem(f, { row: strip.slug }))));
-  } else {
-    sec.append(h("p", { class: "note empty-row" }, "Empty for now. Things will settle here."));
-  }
-  return sec;
 }
 
-export const quietNote = () => h("p", { class: "note quiet-note" }, "Everything I've kept is in Deep. When a group feels like mine, I pin it here.");
+// The name becomes a field where it stands, as on the group page: Enter or leaving it saves, Esc puts the old name back.
+function renameInPlace(strip, name, pencil, actions) {
+  const input = h("input", { class: "rename", type: "text", value: strip.title, "aria-label": "Group name", maxlength: "80" });
+  let closed = false;
+  const close = (back) => {
+    closed = true;
+    name.hidden = false;
+    pencil.hidden = false;
+    if (back) pencil.focus({ preventScroll: true });
+    input.remove();
+  };
+  const save = async (back) => {
+    if (closed) return;
+    closed = true;
+    const title = input.value.trim();
+    if (title && title !== strip.title && !(await actions.rename(strip, title))) {
+      closed = false;
+      if (back) input.focus();
+      return;
+    }
+    close(back && document.activeElement === input);
+  };
+  input.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === "Enter") save(true);
+    else close(true);
+  });
+  input.addEventListener("blur", () => save(false));
+  name.hidden = true;
+  pencil.hidden = true;
+  name.after(input);
+  input.focus();
+  input.select();
+}
 
-function offeredSection(g, actions) {
-  const { strip, face, tags } = g;
+// A group is its name, one row that scrolls sideways, a pin and a pencil, both always in view. Why it exists shows on hover and focus; taking images out happens in the group.
+function groupSection(g, actions, pinned) {
+  const { strip, face } = g;
   const id = `h-${strip.slug}`;
-  const sec = h("section", { class: "ledge", dataset: { ledge: "offered", strip: strip.slug }, "aria-labelledby": id });
-  const why = strip.fixer || null;
+  const sec = h("section", { class: "ledge", dataset: { ledge: pinned ? "pinned" : "offered", strip: strip.slug }, "aria-labelledby": id });
   const name = h("h2", { class: "ledge-name", id }, h("a", { href: `#/group/${encodeURIComponent(strip.slug)}`, class: "ledge-link" }, strip.title));
-  const pin = h("button", { type: "button", class: "link", dataset: { act: "pin" }, "aria-label": `pin ${strip.title} to the table`, onclick: () => actions.pin(strip, sec) }, "pin to the table");
-  const fixer = h("div", { class: "fixer", dataset: { fixer: "" } }, [
-    why ? h("span", { class: "why", dataset: { why: "" } }, why) : null,
-    tags.length ? h("span", { class: "tags-line" }, tags.join(" · ")) : null,
-  ]);
+  const pencil = iconButton("pencil", `Rename ${strip.title}`, () => renameInPlace(strip, name, pencil, actions), { dataset: { act: "rename", tip: "Rename" } });
   sec.append(
-    h("div", { class: "ledge-head", dataset: { head: "" } }, [name, pin, why || tags.length ? fixer : null]),
-    h("ul", { class: "row", role: "list", "aria-label": `${strip.title}, a group not on the table` }, face.map((f) => frameItem(f, { row: strip.slug }))),
+    h("div", { class: "ledge-head", dataset: { head: "" } }, [
+      name,
+      iconButton("pin", pinned ? `Unpin ${strip.title}` : `Pin ${strip.title} to the table`, () => (pinned ? actions.unpin(strip) : actions.pin(strip)), {
+        "aria-pressed": String(pinned),
+        dataset: { act: pinned ? "unpin" : "pin", tip: pinned ? "Unpin" : "Pin to the table" },
+      }),
+      pencil,
+      strip.fixer ? h("span", { class: "why quiet-until", dataset: { fixer: "", why: "" } }, strip.fixer) : null,
+    ]),
+    face.length
+      ? h("ul", { class: "wall row", role: "list", "aria-label": `${strip.title}, ${pinned ? "pinned group" : "a group not on the table"}` }, face.map((f) => frameItem(f, { row: strip.slug })))
+      : h("p", { class: "note empty-row" }, "Empty for now."),
   );
   return sec;
-}
-
-function handle(data) {
-  const label = `Deep, everything I have kept${data.sweepLaid ? ", this week's sweep is laid out" : ""}`;
-  return h("div", { class: "handle", dataset: { ledge: "deep" } }, [
-    h("a", { href: "#/deep", class: "handle-deep", "aria-label": label, dataset: { handle: "" } }, [
-      icon("drawer"),
-      h("span", {}, "deep"),
-      data.sweepLaid ? h("span", { class: "handle-sweep" }, "· this week's sweep is laid out") : null,
-    ]),
-    h("a", { href: "#/sheets", class: "handle-sheets" }, [icon("sheet"), h("span", {}, "sheets")]),
-  ]);
 }
 
 function emptyTable() {
   return h("section", { class: "empty-table", dataset: { empty: "" }, "aria-label": "Nothing kept yet" }, [
     h("p", { class: "display" }, "Nothing on the glass yet."),
-    h("p", { class: "note" }, "The next thing I like, I keep, and it waits for me here."),
-    h("ul", { class: "ways", role: "list" }, [
-      h("li", {}, [h("span", { class: "way-key" }, "⌃⌘K"), " anywhere on this Mac"]),
-      h("li", {}, "the Lightwell button in Chrome"),
-      h("li", {}, [h("span", { class: "way-key" }, "taste add <link or file>"), " in a terminal"]),
-    ]),
-    h("p", {}, h("button", {
-      type: "button",
-      class: "link",
-      onclick: (e) => {
-        const btn = e.currentTarget;
-        const note = btn.parentElement.nextElementSibling;
-        note.hidden = !note.hidden;
-        btn.setAttribute("aria-expanded", String(!note.hidden));
-      },
-      "aria-expanded": "false",
-    }, "bring in a folder I already keep")),
-    h("p", { class: "meta", hidden: true }, "In a terminal: taste import <folder> --from folder. The originals stay where they are."),
+    h("p", { class: "note" }, ["⌃⌘K keeps part of the screen. Or drop a file here."]),
+    h("p", {}, h("a", { href: "#/setup/bring-in", class: "word", dataset: { act: "bring-in" } }, "bring in a folder")),
   ]);
 }
 
@@ -270,12 +230,12 @@ export function renderTable(data, actions) {
     root.append(emptyTable());
     return root;
   }
-  if (data.lead) root.append(leadSection(data, actions));
-  if (data.fresh.length) root.append(freshSection(data));
-  data.rows.forEach((g, i) => root.append(groupSection(g, actions, i)));
-  (data.offered ?? []).forEach((g) => root.append(offeredSection(g, actions)));
-  if (!data.rows.length && data.total > 1) root.append(quietNote());
-  if (data.total > 1) root.append(handle(data));
+  const groups = [...data.rows.map((g) => groupSection(g, actions, true)), ...(data.offered ?? []).map((g) => groupSection(g, actions, false))];
+  if (data.lead) {
+    root.append(h("div", { class: "opening" }, [leadSection(data, actions), data.fresh.length ? freshSection(data) : null]));
+  } else if (data.fresh.length) root.append(freshSection(data));
+  root.append(...groups);
+  if (data.sweepLaid) root.append(h("p", { class: "table-foot" }, h("a", { class: "word", href: "#/sweep", dataset: { act: "sweep" } }, [icon("sweep"), "this week's sweep"])));
   return root;
 }
 

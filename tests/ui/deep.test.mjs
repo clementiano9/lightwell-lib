@@ -1,7 +1,7 @@
 // @dr DR-20 DR-23
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "./_node.mjs";
-import { go, launch, openApp, shot, startApp } from "./_harness.mjs";
+import { go, launch, openApp, openDials, shot, startApp } from "./_harness.mjs";
 
 describe("deep", () => {
   let browser;
@@ -35,7 +35,7 @@ describe("deep", () => {
     await page.evaluate(() => {
       window.__noStop = [];
       const check = () => {
-        for (const ul of document.querySelectorAll("#deep ul.row")) {
+        for (const ul of document.querySelectorAll("#deep ul.wall")) {
           const btns = ul.querySelectorAll("button.frame");
           if (btns.length && ![...btns].some((b) => b.tabIndex === 0)) window.__noStop.push(ul.getAttribute("aria-label"));
         }
@@ -56,7 +56,7 @@ describe("deep", () => {
     assert.doesNotMatch(text, /\b\d+\s*(of|results?|items?|frames?|matches|found)\b/i);
     assert.doesNotMatch(text, /\bof \d+\b/i);
     await go(page, "#/deep");
-    await page.waitForSelector("#deep .months .month");
+    await page.waitForSelector("#deep .month");
     const rest = await page.locator("#deep").innerText();
     assert.doesNotMatch(rest, /\b\d+\s*(of|results?|items?|frames?|matches|found)\b/i);
     await context.close();
@@ -66,11 +66,11 @@ describe("deep", () => {
     const { page, context } = await openApp(browser, app, { viewport: { width: 700, height: 520 }, hash: "#/deep?q=screenshot" });
     await page.waitForSelector("#deep .results-grid button.frame");
     const first = await page.locator("#deep .results-grid button.frame").count();
-    assert.equal(first, 24);
+    assert.ok(first === 40 || first === 80, `whole pages, with one kept ready below the window: ${first}`);
     await page.locator("#deep").evaluate((el) => (el.scrollTop = el.scrollHeight));
-    await page.waitForFunction(() => document.querySelectorAll("#deep .results-grid button.frame").length > 24);
+    await page.waitForFunction((n) => document.querySelectorAll("#deep .results-grid button.frame").length > n, first);
     const second = await page.locator("#deep .results-grid button.frame").count();
-    assert.ok(second > first && second <= 50, `second page: ${second}`);
+    assert.ok(second > first && second <= first + 80, `second page: ${second}`);
     await context.close();
   });
 
@@ -106,18 +106,28 @@ describe("deep", () => {
   test("a result says why it matched on hover and on focus", async () => {
     const { page, context } = await openApp(browser, app, { hash: "#/deep?q=warm" });
     await page.waitForSelector("#deep .results-grid button.frame");
-    const tip = page.locator("#deep .res .matched").first();
+    const result = page.locator("#deep .res button.frame").first();
+    const tip = page.locator("#tip");
     assert.equal(await tip.isVisible(), false);
-    await page.locator("#deep .res button.frame").first().focus();
-    assert.equal(await tip.isVisible(), true);
-    assert.match(await tip.innerText(), /^matched: /);
+    await result.hover();
+    await tip.waitFor();
+    const why = await tip.innerText();
+    assert.ok(why.trim().length > 3, why);
+    assert.equal(await result.getAttribute("aria-description"), `matched: ${why}`, "and a screen reader is told");
+    await page.mouse.move(3, 3);
+    await tip.waitFor({ state: "hidden" });
+    await page.locator("#q").focus();
+    for (let i = 0; i < 25 && !(await page.evaluate(() => document.activeElement?.closest(".res"))); i++) await page.keyboard.press("Tab");
+    assert.equal(await tip.isVisible(), true, "at once on keyboard focus");
+    await page.keyboard.press("Escape");
+    assert.equal(await tip.isVisible(), false, "Esc hides it");
     await context.close();
   });
 
   test("nothing matches: the owner says so, and nothing is made up", async () => {
     const { page, context } = await openApp(browser, app, { hash: "#/deep?q=zxqvbn" });
     await page.waitForSelector("#deep .no-match");
-    assert.equal((await page.locator("#deep .no-match").innerText()).trim(), "I don't have anything I called that.");
+    assert.equal((await page.locator("#deep .no-match").innerText()).trim(), "Nothing like that yet.");
     assert.equal(await page.locator("#deep button.frame").count(), 0);
     await context.close();
   });
@@ -129,6 +139,7 @@ describe("deep", () => {
     await page.waitForTimeout(450); // the drawer's slide is 280 ms
     const positions = () => page.locator("#deep .results-grid button.frame").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top * 10 + e.getBoundingClientRect().left)));
     const before = await positions();
+    await openDials(page);
     await page.locator("[data-dial=brightness]").fill("0");
     await page.waitForTimeout(200);
     const opac = await page.locator("#deep .results-grid button.frame").evaluateAll((els) => els.map((e) => Number(getComputedStyle(e).opacity)));
@@ -160,17 +171,73 @@ describe("deep", () => {
 
   test("deep at rest lays the months out newest first and opens a month in place", async () => {
     const { page, context } = await openApp(browser, app, { hash: "#/deep" });
-    await page.waitForSelector("#deep .months .month");
+    await page.waitForSelector("#deep .month");
     const months = await page.locator("#deep .month").evaluateAll((els) => els.map((e) => e.dataset.month));
     const sorted = [...months].sort().reverse();
     assert.deepEqual(months, sorted);
     const one = page.locator("#deep .month").first();
-    const before = await one.locator("button.frame").count();
-    await one.locator("[data-act=month]").click();
-    await page.waitForFunction(() => document.querySelector("#deep .month [data-act=month]")?.textContent === "close the month");
-    const after = await one.locator("button.frame").count();
-    assert.ok(after >= before);
+    const seen = () => one.locator("li:not(.over) button.frame").count();
+    const before = await seen();
+    const tops = await one.locator("li:not(.over)").evaluateAll((els) => new Set(els.map((e) => e.style.top)).size);
+    assert.ok(tops <= 3, `${tops} rows while closed`);
+    const open = page.locator("#deep .month:not(.is-whole) [data-act=month]").first();
+    if (await open.count()) {
+      const month = open.locator("xpath=ancestor::section");
+      const closed = await month.locator("li:not(.over)").count();
+      await open.click();
+      await page.waitForSelector("#deep .month [data-act=month][aria-expanded=true]");
+      assert.ok((await month.locator("li:not(.over)").count()) > closed, "the rest of the month is there");
+      await open.click();
+      await page.waitForFunction(() => !document.querySelector("#deep .month [aria-expanded=true]"));
+      assert.equal(await month.locator("li:not(.over)").count(), closed);
+    }
+    assert.ok(before >= 1);
     await shot(page, "deep");
     await context.close();
+  });
+
+  test("a kind narrows the search, keeps closest first, is in the address, and all brings the rest back", async () => {
+    const { page, context } = await openApp(browser, app, { hash: "#/deep?q=warm" });
+    await page.waitForSelector("#deep [data-kinds]");
+    assert.deepEqual(await page.locator("#deep [data-kinds] input:checked").evaluateAll((e) => e.map((x) => x.value)), [""]);
+    const kinds = await page.locator("#deep [data-kinds] .seg-opt").allInnerTexts();
+    assert.ok(kinds.length >= 3 && kinds[0] === "all", kinds.join(", "));
+    await page.locator("#deep [data-kinds] input[value=image]").focus();
+    await page.locator("#deep [data-kinds] input[value=image]").check();
+    await page.waitForFunction(() => location.hash === "#/deep?q=warm&type=image" && document.querySelector("#deep [data-kinds] input:checked")?.value === "image");
+    // the old wall may stand for a moment while the narrower one is fetched
+    await page.waitForFunction(() => {
+      const f = [...document.querySelectorAll("#deep .results-grid button.frame")];
+      return f.length && !f.some((b) => b.dataset.type === "page");
+    });
+    const types = await page.locator("#deep .results-grid button.frame").evaluateAll((e) => [...new Set(e.map((x) => x.dataset.type))]);
+    assert.ok(types.length && types.every((t) => ["image", "screenshot"].includes(t)), types.join(", "));
+    assert.equal(await page.evaluate(() => document.activeElement?.value), "image", "focus stays on the choice");
+    await page.locator('#deep [data-kinds] input[value=""]').check();
+    await page.waitForFunction(() => location.hash === "#/deep?q=warm");
+    await context.close();
+  });
+
+  test("the clear button empties the search and keeps the hand in the field", async () => {
+    const { page, context } = await openApp(browser, app, { hash: "#/deep?q=warm" });
+    await page.waitForSelector("#deep .results-grid button.frame");
+    await page.locator("#clear").click();
+    await page.waitForFunction(() => location.hash === "#/deep");
+    assert.equal(await page.locator("#q").inputValue(), "");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "q");
+    assert.equal(await page.locator("#clear").isVisible(), false);
+    await context.close();
+  });
+
+  test("an empty drawer says so", async () => {
+    const empty = await startApp({ empty: true });
+    try {
+      const { page, context } = await openApp(browser, empty, { hash: "#/deep" });
+      await page.waitForSelector("#deep .months .note");
+      assert.equal(await page.locator("#deep .months").innerText(), "Empty for now.");
+      await context.close();
+    } finally {
+      await empty.stop();
+    }
   });
 });

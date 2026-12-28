@@ -98,7 +98,7 @@ describe("taste why", () => {
     const ui = join(sb.root, "site");
     Bun.spawnSync(["mkdir", "-p", ui]);
     await Bun.write(join(ui, "a.css"), "x");
-    seedFrame(pathsOf(sb), { title: "Pinned thing", fm: { mood: ["warm", "soft"], palette: ["#f2d9b8"], strips: ["quiet"] } });
+    seedFrame(pathsOf(sb), { title: "Pinned thing", fm: { for: "site", mood: ["warm", "soft"], palette: ["#f2d9b8"], strips: ["quiet"] } });
     await Bun.write(join(sb.home, "strips", "quiet.md"), "---\nlightwell: 1\nslug: quiet\ntitle: quiet\npinned: true\norder: 0\nby: owner\ncreated_at: 2026-10-01T09:00:00+01:00\n---\nquiet\n");
     await taste(sb, ["hook", "claude-session"], { stdin: JSON.stringify({ hook_event_name: "SessionStart", source: "startup", session_id: "s", cwd: ui }) });
     const w = (await taste(sb, ["why", "--json"])).json<any>();

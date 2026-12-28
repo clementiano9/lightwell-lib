@@ -2,6 +2,8 @@ import { join } from "node:path";
 import { CliError, EXIT } from "../core/errors.ts";
 import type { Enricher } from "../core/enrich-iface.ts";
 import type { Paths } from "../core/paths.ts";
+import { backfillVectors } from "../enrich/backfill.ts";
+import { fullMedia } from "../enrich/fullmedia.ts";
 import { enrichFrame } from "../enrich/pipeline.ts";
 import { acquireLock, findPending } from "../enrich/queue.ts";
 
@@ -30,6 +32,8 @@ export function defaultEnricher(): Enricher | null {
   if (process.env.TASTE_NO_ENRICH === "1") return null;
   return {
     name: "pipeline",
+    fullMedia: (paths, rel) => fullMedia(paths, rel),
+    backfill: (paths, db, opts) => backfillVectors(paths, db, { ...opts, lock: (fn) => withEnrichLock(paths, fn) }),
     enrich: (paths, rel, { db }) =>
       withEnrichLock(paths, async () => {
         await enrichFrame(paths, join(paths.library, rel), { db });

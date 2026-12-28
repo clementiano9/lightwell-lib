@@ -26,16 +26,16 @@ describe("sweep", () => {
   // each test gets its own library: a sweep answers once a day
   const fresh = async () => startApp({ frames: 60 });
 
-  test("at most ten cards, keep is preselected, and doing nothing loses nothing", async () => {
+  test("at most ten cards, keep is the rest state, and doing nothing loses nothing", async () => {
     app = await fresh();
     try {
       const { page, context } = await openApp(browser, app, { hash: "#/sweep" });
       await page.waitForSelector("[data-sweep-card]");
       const n = await page.locator("[data-sweep-card]").count();
       assert.ok(n >= 1 && n <= 10, `cards: ${n}`);
-      const kept = await page.locator("[data-sweep-card] input[value=keep]:checked").count();
-      assert.equal(kept, n);
-      assert.match(await page.locator("[data-view=sweep]").innerText(), /Ten or fewer, then I'm done\. Anything I don't touch stays\./);
+      assert.equal(await page.locator("[data-sweep-card][data-choice=keep]").count(), n);
+      assert.equal(await page.locator("[data-sweep-card] [aria-pressed=true]").count(), 0);
+      assert.match(await page.locator("[data-view=sweep]").innerText(), /Anything I don't touch stays\./);
       await shot(page, "sweep");
       const before = (await app.api("GET", "/api/clips?limit=100")).json.items.length;
       await page.locator("[data-act=sweep-done]").click();
@@ -49,7 +49,7 @@ describe("sweep", () => {
     }
   });
 
-  test("every card frame has a picture size: 200 px tall for portrait and square, never collapsed", async () => {
+  test("every card frame has a picture size: 260 px tall for portrait and square, never collapsed", async () => {
     app = await fresh();
     try {
       const { page, context } = await openApp(browser, app, { hash: "#/sweep" });
@@ -64,11 +64,11 @@ describe("sweep", () => {
       assert.ok(rects.length >= 1);
       for (const r of rects) {
         assert.ok(r.w > 0 && r.h > 0, `a card frame collapsed: ${JSON.stringify(r)}`);
-        assert.ok(r.h <= 200, `taller than the card: ${JSON.stringify(r)}`);
+        assert.ok(r.h <= 260, `taller than the card: ${JSON.stringify(r)}`);
       }
-      const upright = rects.filter((r) => r.ar <= 1);
+      const upright = rects.filter((r) => r.ar <= 0.8); // these fit their column at full height
       assert.ok(upright.length >= 1, "the demo library has upright frames");
-      for (const r of upright) assert.equal(r.h, 200, JSON.stringify(r));
+      for (const r of upright) assert.equal(r.h, 260, JSON.stringify(r));
       await context.close();
     } finally {
       await app.stop();
@@ -98,7 +98,8 @@ describe("sweep", () => {
       const card = page.locator("[data-sweep-card]").first();
       const uid = await card.getAttribute("data-sweep-card");
       const id = (await app.api("GET", `/api/clips/${uid}`)).json.id;
-      await card.locator("input[value=let_go]").check();
+      await card.locator("[data-sweep=let_go]").click();
+      assert.equal(await card.locator(".gone-word").innerText(), "let go", "said on the print");
       await page.locator("[data-act=sweep-done]").click();
       await page.waitForSelector("[data-edit]");
       assert.ok(await until(() => existsSync(join(app.home, "let-go", id, `${id}.md`))), "frame file is in let-go");
@@ -122,7 +123,7 @@ describe("sweep", () => {
       const card = page.locator("[data-sweep-card]").first();
       const uid = await card.getAttribute("data-sweep-card");
       assert.equal(await card.locator("[data-regroup-picker]").isVisible(), false);
-      await card.locator("input[value=regroup]").check();
+      await card.locator("[data-sweep=regroup]").click();
       assert.equal(await card.locator("[data-regroup-picker]").isVisible(), true);
       // done with nothing picked asks for a group instead of guessing
       await page.locator("[data-act=sweep-done]").click();
@@ -146,13 +147,13 @@ describe("sweep", () => {
       const card = page.locator("[data-sweep-card]").nth(1);
       await card.locator("button.frame").focus();
       await page.keyboard.press("l");
-      assert.equal(await card.locator("input[value=let_go]").isChecked(), true);
+      assert.equal(await card.getAttribute("data-choice"), "let_go");
       await card.locator("button.frame").focus();
       await page.keyboard.press("k");
-      assert.equal(await card.locator("input[value=keep]").isChecked(), true);
+      assert.equal(await card.getAttribute("data-choice"), "keep");
       await card.locator("button.frame").focus();
       await page.keyboard.press("r");
-      assert.equal(await card.locator("input[value=regroup]").isChecked(), true);
+      assert.equal(await card.getAttribute("data-choice"), "regroup");
       await context.close();
     } finally {
       await app.stop();
@@ -167,7 +168,7 @@ describe("sweep", () => {
       const card = page.locator("[data-sweep-card]").first();
       const uid = await card.getAttribute("data-sweep-card");
       const id = (await app.api("GET", `/api/clips/${uid}`)).json.id;
-      await card.locator("input[value=let_go]").check();
+      await card.locator("[data-sweep=let_go]").click();
       await page.locator("[data-act=sweep-done]").click();
       await page.waitForSelector("[data-edit]");
       assert.ok(await until(() => existsSync(join(app.home, "let-go", id, `${id}.md`))));

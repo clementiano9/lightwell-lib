@@ -5,7 +5,7 @@ const memo = new Map(Object.entries(local.get("aspect", {})));
 let dirty = false;
 let saveTimer = 0;
 
-const DEFAULT = { screenshot: 0.75, page: 1.33, video: 1.78, image: 1.33 };
+const DEFAULT = { screenshot: 0.75, page: 1.33, video: 1.78, image: 1.33, text: 1.35, prompt: 1.35, voice: 1.1, audio: 1.1 };
 const clampRatio = (r) => Math.min(3, Math.max(0.33, r));
 
 export function aspectOf(f) {

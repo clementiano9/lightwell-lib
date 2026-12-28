@@ -1,7 +1,7 @@
 // @dr DR-23
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "./_node.mjs";
-import { axeRun, go, launch, openApp, serious, startApp } from "./_harness.mjs";
+import { axeRun, go, launch, openApp, openDials, serious, startApp } from "./_harness.mjs";
 
 describe("accessibility and motion", () => {
   let browser;
@@ -53,7 +53,9 @@ describe("accessibility and motion", () => {
     test(`axe is clean in ${scheme} with the loupe and sheet disclosures open and a slider set`, async () => {
       const { page, context } = await openApp(browser, app, { colorScheme: scheme });
       const uid = await page.locator("[data-ledge=pinned] button.frame").first().getAttribute("data-frame");
+      await openDials(page);
       await page.locator("[data-dial=temperature]").fill("0.8");
+      const panel = serious(await axeRun(page));
       await go(page, `#/loupe/${uid}`);
       await page.waitForSelector("#loupe details.about summary");
       await page.locator("#loupe details.about summary").click();
@@ -65,7 +67,12 @@ describe("accessibility and motion", () => {
       await page.locator("[data-sheet] details.received summary").click();
       await page.waitForTimeout(500);
       const sheets = serious(await axeRun(page));
-      assert.deepEqual({ loupe, sheets }, { loupe: [], sheets: [] });
+      await go(page, `#/loupe/${uid}`);
+      await page.waitForSelector("#loupe [data-add=tag]");
+      await page.locator("#loupe [data-add=tag]").click();
+      await page.waitForTimeout(300);
+      const edit = serious(await axeRun(page));
+      assert.deepEqual({ panel, loupe, sheets, edit }, { panel: [], loupe: [], sheets: [], edit: [] });
       await context.close();
     });
   }
@@ -103,7 +110,8 @@ describe("accessibility and motion", () => {
       seen.push(await page.evaluate(() => document.activeElement.getAttribute("aria-label") ?? document.activeElement.textContent.trim().slice(0, 24)));
     }
     assert.equal(seen[0], "Lightwell");
-    assert.ok(seen.includes("Colour, warm to cool") && seen.includes("Light, dusk to noon"), seen.join(" | "));
+    assert.ok(seen.includes("Fade by colour and light") && seen.includes("deep") && seen.includes("settings"), seen.join(" | "));
+    assert.ok(seen.indexOf("Fade by colour and light") < seen.indexOf("deep"), seen.join(" | "));
     await context.close();
   });
 
@@ -111,6 +119,7 @@ describe("accessibility and motion", () => {
     const { page, context } = await openApp(browser, app);
     await page.locator("#main").focus();
     await page.keyboard.press("Tab");
+    await openDials(page);
     for (const sel of ["button.frame", "[data-dial=temperature]", ".places a"]) {
       await page.locator(sel).first().focus();
       await page.keyboard.press("Shift+Tab");
@@ -176,12 +185,12 @@ describe("accessibility and motion", () => {
 
   test("the in-app motion setting does the same", async () => {
     const { page, context } = await openApp(browser, app, { hash: "#/settings/about" });
-    await page.waitForSelector('[data-view=settings] input[name="seg-Motion"]');
-    await page.locator('input[name="seg-Motion"][value=reduce]').check();
+    await page.waitForSelector('[data-view=settings] [data-choice="seg-Motion"] input');
+    await page.locator('[data-choice="seg-Motion"] input[value=reduce]').check();
     assert.equal(await page.evaluate(() => document.documentElement.dataset.motion), "reduce");
     const bad = await page.evaluate(() => [...document.querySelectorAll("*")].filter((el) => parseFloat(getComputedStyle(el).transitionDuration) > 0).length);
     assert.equal(bad, 0);
-    await page.locator('input[name="seg-Motion"][value=""]').check();
+    await page.locator('[data-choice="seg-Motion"] input[value=""]').check();
     await context.close();
   });
 
@@ -189,10 +198,10 @@ describe("accessibility and motion", () => {
     const { page, context } = await openApp(browser, app, { colorScheme: "dark", hash: "#/settings/about" });
     const paper = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     assert.equal(await paper(), "rgb(35, 31, 28)");
-    await page.waitForSelector('input[name="seg-Theme"]');
-    await page.locator('input[name="seg-Theme"][value=light]').check();
+    await page.waitForSelector('[data-choice="seg-Theme"] input');
+    await page.locator('[data-choice="seg-Theme"] input[value=light]').check();
     assert.equal(await paper(), "rgb(241, 230, 223)");
-    await page.locator('input[name="seg-Theme"][value=""]').check();
+    await page.locator('[data-choice="seg-Theme"] input[value=""]').check();
     assert.equal(await paper(), "rgb(35, 31, 28)");
     await context.close();
   });
