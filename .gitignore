@@ -5,3 +5,6 @@ dist/
 *.sqlite-shm
 .DS_Store
 .playwright-mcp/
+# Design evidence, kept on this Mac only: the pictures show saved references
+ux-steps/verification/*.png
+ux-steps/verification/*.jpg

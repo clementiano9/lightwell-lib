@@ -20,3 +20,5 @@ Run mode: Steps 1 to 3 via web research, Steps 4 to 8 standard design, Step 9 (P
 Where an M8 section and an earlier line differ, the M8 section holds.
 
 Open: owner taste review and the owner-run install steps in `../OWNER_STEPS.md`.
+
+The screenshots named in these documents (`verification/*.png`, `*.jpg`) are not in the repository since 2026-12-28. They stay on Clement's Mac, because many show saved references.
