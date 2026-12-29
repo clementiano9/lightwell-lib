@@ -8,3 +8,7 @@ dist/
 # Design evidence, kept on this Mac only: the pictures show saved references
 ux-steps/verification/*.png
 ux-steps/verification/*.jpg
+# Working notes, kept on this Mac only
+/HANDOFF.md
+/BUILD_LOG.md
+/OWNER_STEPS.md

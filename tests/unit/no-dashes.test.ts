@@ -1,6 +1,6 @@
 // @dr DR-24
 import { describe, expect, test } from "bun:test";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { ROOT } from "../helpers.ts";
 
@@ -23,7 +23,9 @@ describe("no em or en dashes in code, docs and user-facing strings", () => {
       ...walk(join(ROOT, "scripts")).filter((f) => !/bench-vision|build-swift/.test(f)),
       join(ROOT, "package.json"),
       ...readdirSync(join(ROOT, "ux-steps")).filter((f) => /\.(md|html|css)$/.test(f)).map((f) => join(ROOT, "ux-steps", f)),
-      ...["PRD.md", "IMPLEMENTATION_PLAN.md", "BUILD_LOG.md", "HANDOFF.md", "README.md", "OWNER_STEPS.md"].map((f) => join(ROOT, f)),
+      ...["PRD.md", "IMPLEMENTATION_PLAN.md", "README.md"].map((f) => join(ROOT, f)),
+      // Local notes that a fresh clone does not have.
+      ...["BUILD_LOG.md", "HANDOFF.md", "OWNER_STEPS.md"].map((f) => join(ROOT, f)).filter(existsSync),
     ];
     const offenders = files.filter((f) => BANNED.test(readFileSync(f, "utf8"))).map((f) => relative(ROOT, f));
     expect(offenders).toEqual([]);

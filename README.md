@@ -1,37 +1,65 @@
-# Lightwell
+<h1 align="center">Lightwell</h1>
 
-A local-first reference library for one creator on one Mac: you keep screenshots, pages, clips, voice notes and files, and each one is developed on this Mac without leaving it.
+<p align="center">Keep the design you love. Let your AI tools design with it.</p>
 
-- Capture from anywhere:
-  - `Ctrl+Cmd+K` and a drag, for a region of the screen.
-  - Drop files on the menu-bar icon, or right-click a file in Finder and choose Services, Keep in Lightwell.
-  - The Chrome extension, Raycast, the phone share sheet, or `taste add`.
-- Look at it in a local web app, the Table, where imagery leads and nothing shows a count or an unread mark.
-- Find it with `taste search "grainy dusk warm"`, ranked by words, colour, light and meaning.
-- Hand it over: Claude Code asks for your closest references when it is about to decide how something looks. Codex, Gemini CLI and Cursor get them through a hook, a rule file or MCP. `taste why` shows what was given.
-- Own it: everything is plain Markdown in `~/Taste`, and the cache can be deleted and rebuilt.
+<p align="center">
+  <a href="docs/media/lightwell.mp4"><img src="docs/media/lightwell.webp" width="100%" alt="Lightwell in use: a picture is kept, found by feel, and handed to Claude Code, which designs a page from it. Opens the full video."></a>
+</p>
 
-Lightwell.app is one menu-bar app. It runs the background service, owns the hotkey, and opens at login by default. It never changes macOS settings or your shell files.
+Lightwell is a Mac app for saving design references. When Claude Code is about to design something, it can ask Lightwell for the ones that fit.
 
-## Quick start
+## Keep
 
-```
+Press `Ctrl+Cmd+K` and drag over anything on your screen. You can also drop files on the menu-bar icon, or save from Finder and Chrome.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/table-dark.webp">
+  <img src="docs/media/table.webp" width="100%" alt="The Table: a large picture, recent captures beside it, and a group named dusk and grain">
+</picture>
+
+## Find
+
+Search by feel, such as "grainy dusk warm". Lightwell reads the colours, mood and text in each picture on your Mac.
+
+<p>
+  <img src="docs/media/search.webp" width="49%" alt="Search results for grainy dusk warm, with sunsets and dunes first">
+  <img src="docs/media/picture.webp" width="49%" alt="One picture open, with its note, palette, mood words and tags">
+</p>
+
+## Design
+
+Ask Claude Code for a page. It designed this one from the picture on the left.
+
+<img src="docs/media/made.webp" width="100%" alt="A saved picture of window light on a warm wall, next to the ceramics studio page Claude Code designed from it">
+
+You can always see which references it was given, and why.
+
+<img src="docs/media/sheet.webp" width="100%" alt="The references Claude Code was given for the ceramics page, each with the reason it matched">
+
+## Install
+
+You need macOS 13 or later, [Bun](https://bun.sh) and Apple's command line tools (`xcode-select --install`). The first line below uses [Homebrew](https://brew.sh) to add ImageMagick, which reads colour and mood, and FFmpeg, which reads video.
+
+```bash
+brew install imagemagick ffmpeg
+git clone https://github.com/clementiano9/lightwell-lib.git
+cd lightwell-lib
 bun install
 scripts/build-app.sh
 ditto dist/Lightwell.app /Applications/Lightwell.app
 open -a /Applications/Lightwell.app
 ```
 
-The first launch opens a checklist: Screen Recording, Open at login, Phone, Chrome, AI tools and Voice notes. The AI tools row shows each file change and waits for your yes. To bring in a folder of images, run `taste import <folder> --from folder`.
+A short checklist opens and helps you connect Claude Code and Chrome. It shows each change to your AI tools before making it. To remove Lightwell, choose Uninstall Lightwell in its menu, then delete the app.
 
-[OWNER_STEPS.md](OWNER_STEPS.md) has the full steps for a new Mac and for moving from the old daemon and agent setup, with a rollback for each. The product definition is [PRD.md](PRD.md). Where the build stands is [HANDOFF.md](HANDOFF.md). Capture clients are described in [integrations/README.md](integrations/README.md).
+You can also connect Codex, Gemini CLI and Cursor, but those connections have not been tested in live use yet.
 
-## Known limits
+## Your files stay yours
 
-Claude Code decides when to ask. In live tests it asked on 13 of 14 design prompts and never on other work, but it sometimes searched twice in one task. `taste install claude --every-prompt` adds a hook that checks each prompt instead; it is off because unneeded references distract the model.
+Everything is saved as plain Markdown and media files in `~/Taste`. Your pictures leave your Mac only when an AI tool you connected uses them, or if you turn on tagging with Claude in Settings.
 
-The Codex, Gemini CLI and Cursor installs are verified by the shape of the files they write against each tool's documentation, never by running the tool. The Codex on this Mac (0.56.0) predates hooks.
+## License
 
-The app is signed with a local self-signed identity, or ad hoc without one. It is not notarized, so it is for this Mac only. These need a paid Apple developer account or a store listing and are not done: Developer ID signing and notarization, Sparkle updates, a Chrome Web Store listing, a Raycast Store extension, and enrichment without Homebrew.
+[MIT](LICENSE)
 
-Steps only you can do are still pending and are listed in [OWNER_STEPS.md](OWNER_STEPS.md): the permission prompts, a real hotkey drag, the Services item, the Chrome click, the phone Shortcut, and trusting the Codex hooks.
+<sub>The library shown here is demo art, and the capture drag in the video is animated.</sub>
